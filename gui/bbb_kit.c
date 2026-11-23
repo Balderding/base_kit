@@ -46,8 +46,8 @@ k): built with BBB_NK=1, still one exe */
 #endif
 int bbb_core_main(const char *cmd);          /* cport\core.c: bbb_kit.exe --core-mesh and the other C parts of the kit */
 
-#define WM_LINE (WM_APP + 1)
-#define WM_ENDED (WM_APP + 2)
+#define WM_LINE (WM_APP + 0x101)          /* 0x101 up: GUICy uses WM_APP + 1 for gy_wake */
+#define WM_ENDED (WM_APP + 0x102)
 #define C_BG 0xFF15171Cu
 #define C_SIDE 0xFF1B1E25u
 #define C_CARD 0xFF252932u
@@ -1764,6 +1764,9 @@ static void ini(int save) {
     }
 }
 static int test_deep(int n) { volatile char pad[4096]; pad[0] = (char)n; return pad[0] + test_deep(n + 1) + pad[100]; }          /* BBB_TEST_STACKOVF */
+#ifdef BBB_GY
+#include "gy_face.c"          /* BBB_UI=gy: the window drawn by GUICy (work\PLAN-guicy-port.md) */
+#endif
 static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l);
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {          /* applog: the message being handled, for the hang watchdog */
     LONG pm = alMsg; DWORD pt = alMsgTick, t0 = GetTickCount(), dt; LRESULT r;
@@ -1782,6 +1785,9 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {          /* a
     InterlockedDecrement(&alMsgDepth); alMsg = pm; alMsgTick = pt; return r;
 }
 static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l) {
+#ifdef BBB_GY
+    if (gyOn && gy_event(h, m, (uintptr_t)w, (intptr_t)l)) return 0;          /* GUICy's face: its input and painting first */
+#endif
 #ifdef BBB_NK
     if (NK && (m == WM_MOUSEMOVE || m == WM_LBUTTONDOWN || m == WM_LBUTTONUP || m == WM_LBUTTONDBLCLK || m == WM_RBUTTONDOWN || m == WM_RBUTTONUP || m == WM_MOUSEWHEEL || m == WM_KEYDOWN || m == WM_KEYUP || m == WM_CHAR)) {          /* Nuklear sees every input; the side panel is its */
         POINT pt; int side; nkui_event(h, m, w, l);
@@ -2203,6 +2209,12 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmdA, int show) {
     }
     else if (selftest == 1) { selStyle = 6; selSize = stSize; selDetail = 4; selMini = 0; selCount = autoBuild ? 2 : 8; selSup = GetEnvironmentVariableA("BBB_TEST_OVERHANGS", NULL, 0) ? 1 : 0; ask_choices(1); }          /* a test of overhangs + join: BBB_TEST_OVERHANGS set */
     if (selftest == 6) SetTimer(hMain, 9, 2000, NULL);          /* --idletest: two seconds to settle, then the counting */
+#ifdef BBB_GY
+    gyOn = gy_attach(hMain); alog("GUICy face: gy_attach %s", gyOn ? "took the window" : "failed");
+    gy_frames();
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); gy_frames(); }
+#else
     while (GetMessageW(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+#endif
     GdiplusShutdown(gtok); return 0;
 }
