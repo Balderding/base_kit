@@ -4,10 +4,12 @@
    timers, ini and undo stay in bbb_kit.c: every widget that changes something calls act(kind, idx), the same as a
    click on the GDI+ window, so undo, the log and the saved settings work the same. GUICy is guicy.h from your GUICy checkout (GUICY_DIR),
    read-only from here. The pixel look (L, T, F) is not in this face (the user, 2026-11-23: drop it).
-   P0: the frame in the real window. P1: the side panel, its footer, the split. */
+   P0: the frame in the real window. P1: the side panel, its footer, the split. P2: the top line (what is happening, what
+   is under the mouse), the strip (views, Parts, our cores, the video card), Models and Help, the keys. */
 #define GUICY_IMPLEMENTATION
 #include "guicy.h"
 static int gyOn;          /* gy_attach took the window */
+static void app_keydown(HWND h, WPARAM w); static void app_char(HWND h, WPARAM w);          /* bbb_kit.c: the keys, both faces */
 /* the kit's own GUICy theme (the user, 2026-11-23: "a better theme so the buttons are easy to see", "stop using teal"):
    buttons clearly lighter than the panel, with a visible edge; the chosen thing and the main button green with dark text
    (no teal, never red); headings gold. Checked (work\rest\gy_contrast.py): every text 4.5:1 or more, a button's fill
@@ -23,6 +25,9 @@ static void gy_kit_theme(void) {
     gy_theme_set(&t);
 }
 static float gySideW = -1;          /* the side panel's width in DIPs (gy_split); from sidew in the ini */
+static int gyHk = H_NONE, gyHi = -1;          /* this frame: the click area under the mouse (for the hint at the top) */
+static void gy_hint(int kind, int idx) { if (gy_hovered()) { gyHk = kind; gyHi = idx; } }
+static void gy_utf8(const WCHAR *w, char *out, int cap) { WideCharToMultiByte(CP_UTF8, 0, w, -1, out, cap, NULL, NULL); }
 
 static int gy_chip(const char *label, int on) {          /* a choice: a button with its fill at rest; chosen: green AND a tick (not colour alone) */
     char b[200]; const char *e = strstr(label, "##");
@@ -35,16 +40,16 @@ static void gy_choice(const char *title, const char *const *items, int n, int co
     int v = sel;
     if (title) gy_section(title);
     gy_cols(cols); gy_id_push(kind);
-    for (v = 0; v < n; v++) { gy_id_push(v); if (gy_chip(items[v], v == sel) && v != sel) act(kind, v); gy_id_pop(); }          /* each a real button: easy to see */
+    for (v = 0; v < n; v++) { gy_id_push(v); if (gy_chip(items[v], v == sel) && v != sel) act(kind, v); gy_hint(kind, v); gy_id_pop(); }          /* each a real button: easy to see */
     gy_id_pop(); gy_row(0, NULL);
 }
-static void gy_onoff(const char *label, int on, int kind, int idx) { int v = on; gy_id_push(kind * 16 + idx + 1); if (gy_check(label, &v)) act(kind, idx); gy_id_pop(); }
+static void gy_onoff(const char *label, int on, int kind, int idx) { int v = on; gy_id_push(kind * 16 + idx + 1); if (gy_check(label, &v)) act(kind, idx); gy_hint(kind, idx); gy_id_pop(); }
 static void gy_sizes(int first, int n, int cols, int kind) {          /* the size chips: one size, or several (each its own switch) */
     int i;
     gy_cols(cols);
     for (i = 0; i < n; i++) {
         int q = first + i, on = sizeMulti ? (int)((sizeMask >> q) & 1u) : selSize == q;
-        gy_id_push(q + 1000); if (gy_chip(SIZES[q], on)) act(kind, i); gy_id_pop();
+        gy_id_push(q + 1000); if (gy_chip(SIZES[q], on)) act(kind, i); gy_hint(kind, i); gy_id_pop();
     }
     gy_row(0, NULL);
 }
@@ -86,10 +91,10 @@ static void gy_side(void) {
         int nt = theme_count(); const char *tn = theme_name();
         gy_section("THEME  (ANY, OR PICK ONE)");
         gy_row(3, (float[]){ 34, 0, 34 });
-        if (gy_button("<##theme")) act(H_THEME, -1);
+        if (gy_button("<##theme")) act(H_THEME, -1); gy_hint(H_THEME, -1);
         if (tn) snprintf(b, sizeof b, "%s  (%d of %d)##theme", tn, selTheme, nt); else snprintf(b, sizeof b, "Any of its %d themes##theme", nt);
-        if (gy_chip(b, tn != NULL)) act(H_THEME, 0);
-        if (gy_button(">##theme")) act(H_THEME, 1);
+        if (gy_chip(b, tn != NULL)) act(H_THEME, 0); gy_hint(H_THEME, 0);
+        if (gy_button(">##theme")) act(H_THEME, 1); gy_hint(H_THEME, 1);
         gy_row(0, NULL);
     }
     gy_section(sizeMulti ? "BASE SIZES, MM  (EACH ONE, FOR BUILD STRAIGHT AWAY)" : "BASE SIZE, MM  (ROUND, OVAL, THEN SQUARE)");
@@ -109,6 +114,7 @@ static void gy_side(void) {
         {   int v = selObj;
             gy_section("SIZE OF THINGS ON TOP");
             if (gy_slider_i("##obj", &v, 0, NOBJ - 1) && v != selObj) act(H_OBJ, v);
+            gy_hint(H_OBJ, selObj);
             gy_obj_words(); gy_obj_picture();
         }
         gy_choice("STYLE STRENGTH  (2 = BOLDER FOR PAINT)", STRENGTHS, NSTR, 5, selStr, H_STR);
@@ -116,14 +122,14 @@ static void gy_side(void) {
         gy_onoff("Also a print plate (one 3MF of all of them)", platePick, H_PLATE, 0);
         gy_section("DESIGN SEED  (EMPTY = NEW EACH TIME)");
         gy_row(2, (float[]){ 0, 70 });
-        gy_edit("##seed", seedBuf, sizeof seedBuf);
-        if (gy_button("Clear##seed")) act(H_SEED, 1);
+        gy_edit("##seed", seedBuf, sizeof seedBuf); gy_hint(H_SEED, 0);
+        if (gy_button("Clear##seed")) act(H_SEED, 1); gy_hint(H_SEED, 1);
         gy_row(0, NULL);
         {   WCHAR p[MAX_PATH]; sets_ini(p);
             gy_section(setSave ? "SAVED SETS  (NOW CLICK A SET TO SAVE INTO)" : "SAVED SETS  (CLICK TO LOAD)");
             gy_cols(4);
-            for (k = 0; k < 3; k++) { WCHAR sec[8]; swprintf(sec, 8, L"set%d", k + 1); snprintf(b, sizeof b, GetPrivateProfileIntW(sec, L"saved", 0, p) ? "Set %d##set%d" : "Set %d -##set%d", k + 1, k); if (gy_button(b)) act(H_SET, k); }
-            if (gy_chip(setSave ? "Saving...##set" : "Save to a set##set", setSave)) act(H_SET, 3);
+            for (k = 0; k < 3; k++) { WCHAR sec[8]; swprintf(sec, 8, L"set%d", k + 1); snprintf(b, sizeof b, GetPrivateProfileIntW(sec, L"saved", 0, p) ? "Set %d##set%d" : "Set %d -##set%d", k + 1, k); if (gy_button(b)) act(H_SET, k); gy_hint(H_SET, k); }
+            if (gy_chip(setSave ? "Saving...##set" : "Save to a set##set", setSave)) act(H_SET, 3); gy_hint(H_SET, 3);
             gy_row(0, NULL);
         }
         gy_onoff("Allow overhangs (needs supports)", selSup, H_SUP, 0);
@@ -147,6 +153,69 @@ static void gy_side_foot(void) {          /* R4: Show and Build straight away st
     if (gy_button(b)) act(H_QUICK, 0);
     if (busy) gy_disable_end();
 }
+/* the top of the right pane: what is happening (head), what is under the mouse or what was just done (sub), Models and
+   Help; then the strip: our cores, the video card, the three views and Parts */
+static void gy_top(void) {
+    char hb[260], sb[400], b[80]; int i;
+    gy_utf8(head, hb, sizeof hb); gy_utf8(sub, sb, sizeof sb);
+    gy_row(3, (float[]){ 0, 90, 90 });
+    gy_text("%s", hb);
+    if (gy_button("Models##top")) act(H_MODELS, 0); gy_hint(H_MODELS, 0);
+    if (gy_button_key("Help  ?##top", GY_KEY_F1)) act(H_HELP, 0); gy_hint(H_HELP, 0);
+    gy_row(0, NULL);
+    gy_text_col(gy_theme_get()->text_dim, "%s", sb);
+    {   float w[8]; int n = 0;
+        if (lvCores && ncpu) { w[n++] = 0; }
+        if (lvGpu) w[n++] = 200;
+        for (i = 0; i < 3; i++) w[n++] = 96;
+        w[n++] = 80;
+        gy_row(n, w);
+        if (lvCores && ncpu) {
+            if (!busy && !nthr) gy_text_col(gy_theme_get()->text_dim, "OUR CORES  idle");
+            else { snprintf(b, sizeof b, "OUR CORES  %.1f of %d", jobCores, ncpu); gy_text("%s", b); }
+            gy_hint(H_PARTS, 11);
+        }
+        if (lvGpu) { if (gpuV < 0) gy_text_col(gy_theme_get()->text_dim, "VIDEO CARD  not available"); else gy_text("VIDEO CARD  %d%%", (int)(gpuV * 100 + 0.5)); gy_hint(H_PARTS, 12); }
+        for (i = 0; i < 3; i++) { gy_id_push(i + 300); if (gy_chip(VIEWS[i], lvView == i) && lvView != i) act(H_VIEW, i); gy_hint(H_VIEW, i); gy_id_pop(); }
+        if (gy_chip("Parts##strip", lvParts)) { act(H_PARTS, 0); }
+        gy_hint(H_PARTS, 0);
+        gy_row(0, NULL);
+        if (lvCores && ncpu && (busy || nthr)) gy_progress(ncpu ? jobCores / ncpu : 0);
+    }
+    if (lvParts) {          /* the five parts of the live view, each its own switch */
+        gy_panel_begin(); gy_cols(5);
+        for (i = 0; i < 5; i++) gy_onoff(PARTS[i], *part_v(i), H_PARTS, i + 1);
+        gy_row(0, NULL); gy_panel_end();
+    }
+}
+/* Help (F1, ?): the same paragraphs as the GDI+ page, over the window; Esc, ? or Close shuts it */
+static void gy_help(void) {
+    float W = gy_width() / gy_scale(), H = gy_height() / gy_scale();
+    if (!showHelp) return;
+    gy_popup_open("help");
+    if (gy_popup_begin("help", (gy_rect){ 40, 30, W - 80, H - 60 })) {
+        gy_row(2, (float[]){ 0, 160 });
+        gy_section("Help");
+        if (gy_button("Close  (Esc)##help")) act(H_HELP, 0);
+        gy_row(0, NULL);
+        gy_scroll_begin("helptext", 0);
+        paraGy = 1; help_body(0, 0, 0, 0); paraGy = 0;
+        gy_scroll_end();
+        gy_popup_end();
+    } else if (showHelp) showHelp = 0;          /* closed by a click outside it */
+}
+/* the kit's keys (as in the GDI+ window, without the pixel look's L, T, F): GUICy passes on a key it did not use itself
+   (an edit box with the keys, Tab) */
+static void gy_keys(void) {
+    static const int K[] = { VK_RETURN, VK_F1, VK_OEM_2, VK_ESCAPE, 'A', 'Z', 'Y', 'D', 'M', VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN, VK_HOME, VK_END, VK_SPACE, VK_PRIOR, VK_NEXT };
+    int i;
+    for (i = 0; i < (int)(sizeof K / sizeof K[0]); i++) if (gy_key_pressed(K[i])) { if (K[i] == VK_F1) continue; app_keydown(hMain, (WPARAM)K[i]); }          /* F1: the Help button's own key */
+    for (i = 0; i < 10; i++) if (gy_key_pressed('0' + i) || gy_key_pressed(VK_NUMPAD0 + i)) app_char(hMain, (WPARAM)('0' + i));
+    if (gy_key_pressed(VK_OEM_PLUS) || gy_key_pressed(VK_ADD)) app_char(hMain, '+');
+    if (gy_key_pressed(VK_OEM_MINUS) || gy_key_pressed(VK_SUBTRACT)) app_char(hMain, '-');
+    if (gy_key_pressed(VK_OEM_4)) app_char(hMain, '[');
+    if (gy_key_pressed(VK_OEM_6)) app_char(hMain, ']');
+}
 static void gy_ui(void) {
     static float foot = 0; gy_rect a, f0, f1;
     if (gySideW < 0) gySideW = (float)sideWant;
@@ -156,15 +225,22 @@ static void gy_ui(void) {
     f0 = gy_avail(); gy_side_foot(); f1 = gy_last_rect();
     { float need = f1.y + f1.h - f0.y + 4; if (need > 0 && (need > foot + 0.5f || need < foot - 0.5f)) { foot = need; gy_wake(); } }          /* the footer's real height: measured, so the rows and the footer fill the pane exactly */
     gy_pane();
-    gy_section("The designs");
-    gy_text("P1: the side panel is on GUICy. The cards, the top line and Details come in P2 and P3.");
+    gy_top();
+    gy_text_col(gy_theme_get()->text_dim, "P2: the cards and Details come in P3.");
     gy_split_end();
+    gy_help();
+    gy_keys();
+    if (gyHk != hovK || gyHi != hovI) { hovK = gyHk; hovI = gyHi; hint_set(gyHk, gyHi); th_hover(hovK == H_THEME && hovI == 0, 0, 0); gy_wake(); }          /* the hint at the top for what is under the mouse */
+    gyHk = H_NONE; gyHi = -1;
     if ((int)gySideW != sideWant) sideWant = (int)gySideW;          /* saved as sidew, as before */
 }
 static void gy_frames(void) {          /* from the message loop: every frame GUICy asked for */
     int n = 0; static int themed;
     if (gyOn && !themed) { themed = 1; gy_kit_theme(); }
     while (gyOn && gy_wants_frame() && n++ < 4) { gy_begin(); gy_ui(); gy_end(); }
+    if (gyOn && selftest && n) { static int keyed, moved; char e[64]; int cx, cy;          /* tests: keys (hex VK codes, comma-separated) and a mouse move, posted as a user would */
+        if (!moved && GetEnvironmentVariableA("BBB_TEST_GYMOVE", e, sizeof e) && sscanf(e, "%d,%d", &cx, &cy) == 2) { moved = 1; PostMessageW(hMain, WM_MOUSEMOVE, 0, MAKELPARAM(cx, cy)); }
+        if (!keyed && GetEnvironmentVariableA("BBB_TEST_GYKEY", e, sizeof e)) { char *t = e; keyed = 1; while (*t) { unsigned vk = (unsigned)strtoul(t, &t, 16); if (vk) { PostMessageW(hMain, WM_KEYDOWN, vk, 0); PostMessageW(hMain, WM_KEYUP, vk, 0xC0000001); alog("test: key 0x%02x posted", vk); } if (*t == ',') t++; else break; } } }
     if (gyOn && selftest && n) { static int wheeled; char e[32]; int cx, cy; if (!wheeled && GetEnvironmentVariableA("BBB_TEST_GYWHEEL", e, sizeof e) && sscanf(e, "%d,%d", &cx, &cy) == 2) {          /* a test: wheel notches down over x */
         POINT pt = { cx, 300 }; wheeled = 1; ClientToScreen(hMain, &pt); PostMessageW(hMain, WM_MOUSEMOVE, 0, MAKELPARAM(cx, 300)); while (cy-- > 0) PostMessageW(hMain, WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(short)-120), MAKELPARAM(pt.x, pt.y)); } }
     if (gyOn && selftest && n) { static int clicked; char e[32]; int cx, cy; if (!clicked && GetEnvironmentVariableA("BBB_TEST_GYCLICK", e, sizeof e) && sscanf(e, "%d,%d", &cx, &cy) == 2) {          /* a test: a click posted through the queue, as a mouse would */

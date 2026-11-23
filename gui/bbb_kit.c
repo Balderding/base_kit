@@ -37,6 +37,9 @@
 #include <wchar.h>
 #include <math.h>
 #include <stdarg.h>
+#ifdef BBB_GY
+#include "guicy.h"          /* the GUICy face's declarations (the code itself: gy_face.c) */
+#endif
 #include "live.h"
 #include "runner.h"          /* cport\runner.c: the job runner (gui_job.py in C) */
 #include "pipeline.h"        /* cport\pipeline.c: bbb_kit.exe --core-layout */
@@ -1392,21 +1395,29 @@ static void paint(HDC out, int W, int H) {
     GdipFlush(G, FlushIntentionSync); GdipDeleteGraphics(G); if (!BitBlt(out, 0, 0, W, H, DC, 0, 0, SRCCOPY)) al_paintfail("BitBlt", W, H, GetLastError()); SelectObject(DC, obm); DeleteObject(bm); DeleteDC(DC);
 }
 /* the help page: a panel over the window, opened with ? (Shift+/), F1 or the Help button, closed with Esc or a click */
+static int paraGy;          /* the GUICy face draws the help page: para() gives each paragraph to GUICy */
 static int para(const WCHAR *title, const WCHAR *body, int x, int y, int w) {
+#ifdef BBB_GY
+    if (paraGy) {          /* the look's keys are not in the GUICy face (the user: drop the pixel look); its chosen colour is green */
+        char t[96], *u; int n;
+        if (title && !wcscmp(title, L"THE LOOK")) return y;
+        WideCharToMultiByte(CP_UTF8, 0, title ? title : L"", -1, t, sizeof t, NULL, NULL); if (title) gy_section(t);
+        n = WideCharToMultiByte(CP_UTF8, 0, body, -1, NULL, 0, NULL, NULL); u = (char *)malloc(n + 16);
+        if (u) { char *g; WideCharToMultiByte(CP_UTF8, 0, body, -1, u, n, NULL, NULL);
+            for (g = strstr(u, "teal "); g; g = strstr(g, "teal ")) { memmove(g + 6, g + 5, strlen(g + 5) + 1); memcpy(g, "green ", 6); }          /* the face's chosen colour */
+            for (g = strstr(u, "Teal "); g; g = strstr(g, "Teal ")) { memmove(g + 6, g + 5, strlen(g + 5) + 1); memcpy(g, "Green ", 6); }
+            gy_text_wrap(u); free(u); }
+        (void)x; (void)w; return y;
+    }
+#endif
     RECT r = { x, y, x + w, y + 2000 };
     if (title) { ltxt(title, x, y, w, S(18), fLabel, C_ACC, DT_LEFT | DT_SINGLELINE, 1, -1); y += S(20); r.top = y; }
     GdipFlush(G, FlushIntentionSync); SelectObject(DC, fUI); DrawTextW(DC, body, -1, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_CALCRECT);
     txt(body, x, y, w, r.bottom - r.top, fUI, C_TEXT, DT_LEFT | DT_WORDBREAK);
     return y + (r.bottom - r.top) + S(12);
 }
-static void help(int W, int H) {
-    int pw = W - S(80) > S(1040) ? S(1040) : W - S(80), ph = H - S(40) > S(880) ? S(880) : H - S(40), px = (W - pw) / 2, py = (H - ph) / 2, cwid = (pw - S(84)) / 2, x1 = px + S(28), x2 = x1 + cwid + S(28), y;
-    fillrect(0, 0, W, H, 0xB0080A0Du);
-    if (lookPix) px_box(px, py, pw, ph, 2, C_SIDE, C_EDGE, C_BEVH, C_BEVD); else rr(px, py, pw, ph, S(14), C_SIDE, C_LINE, 1);
-    if (lookPix && lookTex) { int bx = snp(px) + 2 * PX, by = snp(py) + 2 * PX, bw = snp(px + pw) - 2 * PX - bx, bh = snp(S(48)); fillrect(bx, by, bw, bh, C_NAVY); texfill(bx, by, bw, bh, 1, C_NAVYD, 0); fillrect(bx, by + bh - PX, bw, PX, C_TEALD); }          /* its title bar */
-    ltxt(L"Help", x1, py + S(18), S(300), S(28), fBig, C_TEXT, DT_LEFT | DT_SINGLELINE, 2, -1);
-    txt(L"Esc, ? or a click closes this", px, py + S(22), pw - S(28), S(20), fSmall, C_DIM, DT_RIGHT | DT_SINGLELINE);
-    GdipFlush(G, FlushIntentionSync); IntersectClipRect(DC, px, py, px + pw, py + ph - S(10));
+static int help_body(int x1, int x2, int cwid, int py) {          /* the help page's paragraphs (both faces) */
+    int y;
     y = py + S(58);
     y = para(L"HOW IT WORKS", L"1.  Choose a style and a base size on the left and press Show choices. The kit draws that many designs; nothing is built yet.\n"
                               L"2.  Click the designs you like. A teal tick marks a picked one; click again to un-pick.\n"
@@ -1446,6 +1457,17 @@ static void help(int W, int H) {
     y = para(L"THE LOOK", L"L:  pixel or smooth look.     T:  textures (pixel look only).     F:  pixel or plain font for the short words.\n"
                               L"The switches at the top right do the same; the kit remembers them.\n"
                               L"Pixel font: Silkscreen (The Silkscreen Project Authors), SIL Open Font License 1.1, docs\\fonts\\OFL.txt.", x2, y, cwid);
+    return y;
+}
+static void help(int W, int H) {
+    int pw = W - S(80) > S(1040) ? S(1040) : W - S(80), ph = H - S(40) > S(880) ? S(880) : H - S(40), px = (W - pw) / 2, py = (H - ph) / 2, cwid = (pw - S(84)) / 2, x1 = px + S(28), x2 = x1 + cwid + S(28), y;
+    fillrect(0, 0, W, H, 0xB0080A0Du);
+    if (lookPix) px_box(px, py, pw, ph, 2, C_SIDE, C_EDGE, C_BEVH, C_BEVD); else rr(px, py, pw, ph, S(14), C_SIDE, C_LINE, 1);
+    if (lookPix && lookTex) { int bx = snp(px) + 2 * PX, by = snp(py) + 2 * PX, bw = snp(px + pw) - 2 * PX - bx, bh = snp(S(48)); fillrect(bx, by, bw, bh, C_NAVY); texfill(bx, by, bw, bh, 1, C_NAVYD, 0); fillrect(bx, by + bh - PX, bw, PX, C_TEALD); }          /* its title bar */
+    ltxt(L"Help", x1, py + S(18), S(300), S(28), fBig, C_TEXT, DT_LEFT | DT_SINGLELINE, 2, -1);
+    txt(L"Esc, ? or a click closes this", px, py + S(22), pw - S(28), S(20), fSmall, C_DIM, DT_RIGHT | DT_SINGLELINE);
+    GdipFlush(G, FlushIntentionSync); IntersectClipRect(DC, px, py, px + pw, py + ph - S(10));
+    y = help_body(x1, x2, cwid, py);
     (void)y; SelectClipRgn(DC, NULL); nhit = 0; hit(0, 0, W, H, H_HELP, 0);
 }
 static void capture(const WCHAR *path) {
@@ -1650,15 +1672,8 @@ static void side_fit(void) {
     if (w < SIDE_MIN) w = SIDE_MIN;
     sideW = w;
 }
-static void hover_at(int x, int y) {
-    int i, k = H_NONE, id = -1; POINT p = { x, y };
-    {   int t = -1, j; for (j = ntip - 1; j >= 0; j--) if (PtInRect(&tips[j].r, p)) { t = j; break; }          /* R3: a cut label under the mouse: its tooltip in half a second */
-        if (t < 0) { if (tipCur >= 0 || tipShown) { tipCur = -1; tipShown = 0; KillTimer(hMain, 7); redraw(); } }
-        else if (tipCur < 0 || wcscmp(tipText, tips[t].s)) { int was = tipShown; tipCur = t; tipShown = 0; WCOPY(tipText, tips[t].s); tipX = x; tipY = y; SetTimer(hMain, 7, 500, NULL); if (was) redraw(); } }
-    for (i = nhit - 1; i >= 0; i--) if (PtInRect(&hits[i].r, p)) { k = hits[i].kind; id = hits[i].idx; break; }
-    if (k == H_CARD && !PtInRect(&gridR, p)) { k = H_NONE; id = -1; }
-    if (k != hovK || id != hovI) {
-        hovK = k; hovI = id;
+/* the line at the top says what is under the mouse (both faces): the hint for one click area */
+static void hint_set(int k, int id) {
         if (k == H_LOOK) {          /* say what the switch under the mouse does */
             static const WCHAR *lt[3] = { L"Pixel look (key L): blocky pixel frames in whole art pixels. Off: the smooth look with round corners.",
                                           L"Textures (key T): stone on the side panel, scanline bars, a segmented progress bar, marching ants round picked bases. Pixel look only.",
@@ -1710,6 +1725,17 @@ static void hover_at(int x, int y) {
             else if (c->state == ST_OK) swprintf(sub, 512, L"Built and checked: %ls. Click to show the STL file.", c->theme);
             else swprintf(sub, 512, L"%ls, detail %d of 4 (design %hs-%d). Click to %ls.", c->theme, c->tier, c->seed, c->n, c->picked ? L"un-pick" : L"pick");
         }
+}
+static void hover_at(int x, int y) {
+    int i, k = H_NONE, id = -1; POINT p = { x, y };
+    {   int t = -1, j; for (j = ntip - 1; j >= 0; j--) if (PtInRect(&tips[j].r, p)) { t = j; break; }          /* R3: a cut label under the mouse: its tooltip in half a second */
+        if (t < 0) { if (tipCur >= 0 || tipShown) { tipCur = -1; tipShown = 0; KillTimer(hMain, 7); redraw(); } }
+        else if (tipCur < 0 || wcscmp(tipText, tips[t].s)) { int was = tipShown; tipCur = t; tipShown = 0; WCOPY(tipText, tips[t].s); tipX = x; tipY = y; SetTimer(hMain, 7, 500, NULL); if (was) redraw(); } }
+    for (i = nhit - 1; i >= 0; i--) if (PtInRect(&hits[i].r, p)) { k = hits[i].kind; id = hits[i].idx; break; }
+    if (k == H_CARD && !PtInRect(&gridR, p)) { k = H_NONE; id = -1; }
+    if (k != hovK || id != hovI) {
+        hovK = k; hovI = id;
+        hint_set(k, id);
         redraw();
     }
     { int dv = on_divider(x, y); if (dv != divHover) { divHover = dv; redraw(); } }
@@ -1772,6 +1798,57 @@ static int test_deep(int n) { volatile char pad[4096]; pad[0] = (char)n; return 
 #ifdef BBB_GY
 #include "gy_face.c"          /* BBB_UI=gy: the window drawn by GUICy (work\PLAN-guicy-port.md) */
 #endif
+/* the keys (both faces): what a key press does; GDI+: from WM_KEYDOWN / WM_CHAR, GUICy: from gy_key_pressed */
+static void app_keydown(HWND h, WPARAM w) {
+    (void)h;
+        if (seedEdit && w != VK_F1) return;          /* typing a design seed: its keys are letters (WM_CHAR below), not shortcuts; Enter/Esc finish it there */
+        if (showHelp && w != VK_ESCAPE && w != VK_F1 && w != VK_OEM_2 && w != VK_SHIFT) { showHelp = 0; redraw(); }
+        else if (w == VK_SHIFT) ;
+        else if (w == VK_RETURN) { if (npicked()) build(); else ask_choices(1); }
+        else if (w == VK_F1 || (w == VK_OEM_2 && GetKeyState(VK_SHIFT) < 0)) act(H_HELP, 0);          /* F1, or ? (Shift+/) */
+        else if (w == VK_ESCAPE) { if (showHelp) act(H_HELP, 0); else act(H_STOP, 0); }
+        else if (w == 'A' && GetKeyState(VK_CONTROL) < 0) act(H_ALL, 0);
+        else if (w == 'Z' && GetKeyState(VK_CONTROL) < 0) undo_step(0);          /* U1: undo a setting or a pick */
+        else if (w == 'Y' && GetKeyState(VK_CONTROL) < 0) undo_step(1);
+        else if (w == 'D') act(H_DETAILS, 0);
+        else if (w == 'M' && GetKeyState(VK_CONTROL) >= 0) act(H_FOLD, 0);          /* U2: More settings */
+        else if ((w == VK_LEFT || w == VK_RIGHT || w == VK_UP || w == VK_DOWN || w == VK_HOME || w == VK_END) && ncell) {          /* U3: the arrows move over the cards */
+            int f = cardFocus < 0 ? 0 : cardFocus, c = gridCols > 0 ? gridCols : 1;
+            if (cardFocus >= 0) { if (w == VK_LEFT) f--; else if (w == VK_RIGHT) f++; else if (w == VK_UP) f -= c; else if (w == VK_DOWN) f += c; }
+            if (w == VK_HOME) f = 0; else if (w == VK_END) f = ncell - 1;
+            if (f < 0) f = 0;
+            if (f >= ncell) f = ncell - 1;
+            cardFocus = f;
+            {   int top = gridPad + (f / c) * gridRowH, bot = top + gridRowH;          /* keep it in view */
+                if (top < scrollY) scrollY = top - gridPad;
+                else if (bot > scrollY + gridVH) scrollY = bot - gridVH;
+                if (scrollY < 0) scrollY = 0; }
+            redraw();
+        }
+        else if (w == VK_SPACE && cardFocus >= 0 && cardFocus < ncell) act(H_CARD, cardFocus);          /* U3: Space = a click on the card the arrows are on */
+        else if (w == VK_PRIOR || w == VK_NEXT) { int s2 = selStyle + (w == VK_NEXT ? 1 : -1); if (s2 < 0) s2 = NSTYLES - 1; if (s2 >= NSTYLES) s2 = 0; act(H_STYLE, s2); }          /* U3: Page Up / Down: the style */
+        else if (w == 'L' && GetKeyState(VK_CONTROL) >= 0) act(H_LOOK, 0);          /* the look: L pixel / smooth, T textures, F pixel font */
+        else if (w == 'T' && GetKeyState(VK_CONTROL) >= 0) act(H_LOOK, 1);
+        else if (w == 'F' && GetKeyState(VK_CONTROL) >= 0) act(H_LOOK, 2);
+}
+static void app_char(HWND h, WPARAM w) {
+        if (seedEdit) {          /* the design seed box: letters and digits, Backspace, Enter or Esc to finish */
+            size_t n = strlen(seedBuf);
+            if (w == 8) { if (n) seedBuf[n - 1] = 0; }
+            else if (w == 13 || w == 27) seedEdit = 0;
+            else if (((w >= 'a' && w <= 'z') || (w >= 'A' && w <= 'Z') || (w >= '0' && w <= '9')) && n < 12) { seedBuf[n] = (char)(w >= 'A' && w <= 'Z' ? w + 32 : w); seedBuf[n + 1] = 0; }
+            redraw(); return;
+        }
+        if (showHelp) return;
+        if (w >= '0' && w <= '9') {
+            int d = (int)w - '0', two = selCount * 10 + d;
+            if (GetTickCount() - lastDigit < 1500 && two >= 1 && two <= 20) selCount = two; else if (d >= 1) selCount = d; else return;
+            lastDigit = GetTickCount(); SetTimer(h, 2, 1600, NULL); redraw();
+        } else if (w == '+' || w == '=') act(H_COUNT, 1);
+        else if (w == '-') act(H_COUNT, -1);
+        else if ((w == '[' || w == ']') && !sizeMulti) { int z = selSize + (w == ']' ? 1 : -1); if (z < 0) z = NSIZES - 1; if (z >= NSIZES) z = 0;          /* U3: [ and ] step through the sizes */
+            if (z < NROUND) act(H_SIZE, z); else if (z < NROUND + NOVAL) act(H_OVAL, z - NROUND); else act(H_SQ, z - NROUND - NOVAL); }
+}
 static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l);
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {          /* applog: the message being handled, for the hang watchdog */
     LONG pm = alMsg; DWORD pt = alMsgTick, t0 = GetTickCount(), dt; LRESULT r;
@@ -1881,55 +1958,8 @@ static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (scrollY < 0) scrollY = 0;
         if (scrollY > scrollMax) scrollY = scrollMax;
         redraw(); return 0;
-    case WM_KEYDOWN:
-        if (seedEdit && w != VK_F1) return 0;          /* typing a design seed: its keys are letters (WM_CHAR below), not shortcuts; Enter/Esc finish it there */
-        if (showHelp && w != VK_ESCAPE && w != VK_F1 && w != VK_OEM_2 && w != VK_SHIFT) { showHelp = 0; redraw(); }
-        else if (w == VK_SHIFT) ;
-        else if (w == VK_RETURN) { if (npicked()) build(); else ask_choices(1); }
-        else if (w == VK_F1 || (w == VK_OEM_2 && GetKeyState(VK_SHIFT) < 0)) act(H_HELP, 0);          /* F1, or ? (Shift+/) */
-        else if (w == VK_ESCAPE) { if (showHelp) act(H_HELP, 0); else act(H_STOP, 0); }
-        else if (w == 'A' && GetKeyState(VK_CONTROL) < 0) act(H_ALL, 0);
-        else if (w == 'Z' && GetKeyState(VK_CONTROL) < 0) undo_step(0);          /* U1: undo a setting or a pick */
-        else if (w == 'Y' && GetKeyState(VK_CONTROL) < 0) undo_step(1);
-        else if (w == 'D') act(H_DETAILS, 0);
-        else if (w == 'M' && GetKeyState(VK_CONTROL) >= 0) act(H_FOLD, 0);          /* U2: More settings */
-        else if ((w == VK_LEFT || w == VK_RIGHT || w == VK_UP || w == VK_DOWN || w == VK_HOME || w == VK_END) && ncell) {          /* U3: the arrows move over the cards */
-            int f = cardFocus < 0 ? 0 : cardFocus, c = gridCols > 0 ? gridCols : 1;
-            if (cardFocus >= 0) { if (w == VK_LEFT) f--; else if (w == VK_RIGHT) f++; else if (w == VK_UP) f -= c; else if (w == VK_DOWN) f += c; }
-            if (w == VK_HOME) f = 0; else if (w == VK_END) f = ncell - 1;
-            if (f < 0) f = 0;
-            if (f >= ncell) f = ncell - 1;
-            cardFocus = f;
-            {   int top = gridPad + (f / c) * gridRowH, bot = top + gridRowH;          /* keep it in view */
-                if (top < scrollY) scrollY = top - gridPad;
-                else if (bot > scrollY + gridVH) scrollY = bot - gridVH;
-                if (scrollY < 0) scrollY = 0; }
-            redraw();
-        }
-        else if (w == VK_SPACE && cardFocus >= 0 && cardFocus < ncell) act(H_CARD, cardFocus);          /* U3: Space = a click on the card the arrows are on */
-        else if (w == VK_PRIOR || w == VK_NEXT) { int s2 = selStyle + (w == VK_NEXT ? 1 : -1); if (s2 < 0) s2 = NSTYLES - 1; if (s2 >= NSTYLES) s2 = 0; act(H_STYLE, s2); }          /* U3: Page Up / Down: the style */
-        else if (w == 'L' && GetKeyState(VK_CONTROL) >= 0) act(H_LOOK, 0);          /* the look: L pixel / smooth, T textures, F pixel font */
-        else if (w == 'T' && GetKeyState(VK_CONTROL) >= 0) act(H_LOOK, 1);
-        else if (w == 'F' && GetKeyState(VK_CONTROL) >= 0) act(H_LOOK, 2);
-        return 0;
-    case WM_CHAR:          /* digits set "how many": 1 then 5 within a moment is 15 */
-        if (seedEdit) {          /* the design seed box: letters and digits, Backspace, Enter or Esc to finish */
-            size_t n = strlen(seedBuf);
-            if (w == 8) { if (n) seedBuf[n - 1] = 0; }
-            else if (w == 13 || w == 27) seedEdit = 0;
-            else if (((w >= 'a' && w <= 'z') || (w >= 'A' && w <= 'Z') || (w >= '0' && w <= '9')) && n < 12) { seedBuf[n] = (char)(w >= 'A' && w <= 'Z' ? w + 32 : w); seedBuf[n + 1] = 0; }
-            redraw(); return 0;
-        }
-        if (showHelp) return 0;
-        if (w >= '0' && w <= '9') {
-            int d = (int)w - '0', two = selCount * 10 + d;
-            if (GetTickCount() - lastDigit < 1500 && two >= 1 && two <= 20) selCount = two; else if (d >= 1) selCount = d; else return 0;
-            lastDigit = GetTickCount(); SetTimer(h, 2, 1600, NULL); redraw();
-        } else if (w == '+' || w == '=') act(H_COUNT, 1);
-        else if (w == '-') act(H_COUNT, -1);
-        else if ((w == '[' || w == ']') && !sizeMulti) { int z = selSize + (w == ']' ? 1 : -1); if (z < 0) z = NSIZES - 1; if (z >= NSIZES) z = 0;          /* U3: [ and ] step through the sizes */
-            if (z < NROUND) act(H_SIZE, z); else if (z < NROUND + NOVAL) act(H_OVAL, z - NROUND); else act(H_SQ, z - NROUND - NOVAL); }
-        return 0;
+    case WM_KEYDOWN: app_keydown(h, w); return 0;
+    case WM_CHAR: app_char(h, w); return 0;          /* digits set "how many": 1 then 5 within a moment is 15 */
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: { PAINTSTRUCT ps; RECT r; DWORD t0 = GetTickCount(); HDC dc = BeginPaint(h, &ps); nPaint++; GetClientRect(h, &r); if (r.right > 0 && r.bottom > 0) paint(dc, r.right, r.bottom); EndPaint(h, &ps); lastPaintMs = GetTickCount() - t0; return 0; }
     case WM_SIZE: { RECT rc; GetClientRect(h, &rc); if (rc.right > 0 && rc.bottom > 0) { double s2 = fit_sc(rc.right, rc.bottom); if (fabs(s2 - SC) > 1e-6) { SC = s2; make_fonts();          /* the scale follows the window */
