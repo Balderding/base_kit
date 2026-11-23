@@ -460,7 +460,7 @@ static void layout_build(const char *style, const KVal *req, MgBuf *o) {
     live_start(n);
     memset(&out, 0, sizeof out); sf_s3d = bs_s3d = ns_s3d = &out.s3d;
     debug_hooks();
-    memset(&thr_diag, 0, sizeof thr_diag);          /* PLAN-threads step 0 */
+    memset(&thr_diag, 0, sizeof thr_diag); memset(&thr_ph, 0, sizeof thr_ph);          /* PLAN-threads step 0; the scene's phases */
     { void sm_bare_memo_clear(void); sm_bare_memo_clear(); }          /* PLAN-threads A: a new layout, a new memo */
     ULONGLONG tl0 = GetTickCount64();          /* speed plan step 1: the scene / the command groups / the shells, in seconds */
     s = mk_make(style, n, &out, &err);
@@ -519,6 +519,8 @@ static void layout_build(const char *style, const KVal *req, MgBuf *o) {
                 fprintf(df, "%s scene %.0f setup %.0f make %.0f pre %.0f final %.0f finds %ld tries %ld accepted %ld hist", s->name, (double)(tl1 - tl0), thr_diag.setup, thr_diag.make, thr_diag.pre, thr_diag.final_, thr_diag.finds, thr_diag.tries, thr_diag.accepted);
                 for (int q = 0; q < 12; q++) fprintf(df, " %ld", thr_diag.acc_hist[q]);
                 fprintf(df, " bare memo %lld/%lld calls %ld buf %.0f near %.0f total %.0f | groups %.0f | shells %.0f s3 %.0f smooth %.0f chains %ld chain_max %.0f ork %.0f | peak %.0f MB\n", bare_memo_hits, bare_memo_hits + bare_memo_miss, thr_diag.bare_calls, thr_diag.bare_buf, thr_diag.bare_near, thr_diag.bare_total, (double)(tl2 - tl1), (double)(tl3 - tl2), thr_diag.shells_s3, thr_diag.shells_smooth, thr_diag.chains, thr_diag.chain_max, thr_diag.shells_ork, pm.PeakWorkingSetSize / 1048576.0);
+                fprintf(df, "%s clutter finds %ld tries %ld accepted %ld\n", s->name, thr_diag.cl_finds, thr_diag.cl_tries, thr_diag.cl_acc);
+                fprintf(df, "%s phases", s->name); for (int q = 0; q < thr_ph.n; q++) fprintf(df, " | %s %.0f", thr_ph.name[q], thr_ph.ms[q]); fprintf(df, "\n");
                 fclose(df); } }
         h = mgj_dict();
         mgj_set(&h, "t_scene", mgj_float((tl1 - tl0) / 1000.0)); mgj_set(&h, "t_input", mgj_float((tl2 - tl1) / 1000.0)); mgj_set(&h, "t_shells", mgj_float((tl3 - tl2) / 1000.0));

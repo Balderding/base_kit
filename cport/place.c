@@ -302,6 +302,8 @@ static int pl_try(const PlTry *T, Geo *g, Num *zout) {
 _Thread_local PlPre pl_pre;
 #include "thrdiag.h"
 ThrDiag thr_diag;
+ThrPhases thr_ph;
+void thr_ph_mark(const char *name) { double now = thr_ms(); int i; if (thr_ph.last <= 0) { thr_ph.last = now; return; } for (i = 0; i < thr_ph.n && strcmp(thr_ph.name[i], name); i++) {} if (i == thr_ph.n && i < 32) { thr_ph.name[i] = name; thr_ph.ms[i] = 0; thr_ph.n++; } if (i < 32) thr_ph.ms[i] += now - thr_ph.last; thr_ph.last = now; }
 #include <time.h>
 double thr_ms(void) { struct timespec ts; timespec_get(&ts, TIME_UTC); return ts.tv_sec * 1000.0 + ts.tv_nsec / 1e6; }          /* no windows.h here */
 static int pl_pre_fn(void *c, const GEOSGeometry *g) {          /* pl_pre.fn: the try's test on a footprint made early */

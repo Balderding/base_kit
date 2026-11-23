@@ -2,6 +2,7 @@
    routine it copies. Exceptions: the arena helpers of layouts.h raise through ly_jb (longjmp), as Python raises;
    a try / except of the Python is cp_try() here. */
 #include <stdlib.h>
+#include "thrdiag.h"
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
@@ -2448,9 +2449,11 @@ static int scatter_made(Sc *sc, KVal *plan) {          /* style_details.scatter_
         if (sc->subj) { int64_t c; if (py_choices_w(sc->mixr, 6, SW, 1, &c) != 0) cp_raise(SC_ERR); relation(sc, SPOT[c], &at, &aim); }
         else { Geo *foc = sc->focal; at = (foc && py_random(sc->mixr) < 0.6) ? NEAR(foc, 1.0, 4.5) : RIM(SC.R0 * 0.25, SC.R0 - 1.0); }
         placed += run_(sc, fn, at, aim) ? 1 : 0;
+        thr_ph_mark(fn->qualname && *fn->qualname ? fn->qualname : "style detail fn");          /* measure only: each detail function by name */
         ly_pop(mark);
     }
     free(fs.v);
+    thr_ph_mark("style details (rest)");
     return placed;
 }
 typedef struct { Sc *sc; KVal *plan; } SmArg;
@@ -2514,6 +2517,7 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
     double mm; int64_t n; int big, given, scene = 0, i; double ts; KVal *plans = kv_list(), *plan = NULL, *notes = kv_list(); char *src = _strdup("table"); ScFnList late = { 0 };
     const KStyle *st = kd_style(style);
     if (!st) cp_raise(SC_ERR);          /* PAL[style]: KeyError */
+    thr_ph_mark("compose: enter");
     RX(sm_sc_init(sc, s, style, mixr, rng, t, &st->pal, CPC.kit_mini && *CPC.kit_mini ? CPC.kit_mini : CPC.miniature ? CPC.miniature : "biped") == SC_ERR ? CP_EXIT : 0);
     mm = sc->mm; n = num_of(s->name); big = mm >= 59.9;
     read_layout(sc); out->layout_facts = layout_facts(sc);
@@ -2528,7 +2532,7 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
         if (CPC.designer_enabled) { while (notes->n) kv_free(notes->v[--notes->n]); kv_push(notes, kv_str("designer failed (no usable plan)")); }
     }
     given = plans->n;
-    RX(cp_pick_plans(style, mixr, mm, (int)n, plans));
+    RX(cp_pick_plans(style, mixr, mm, (int)n, plans)); thr_ph_mark("init + plans");
     ts = ft_true_scale();
     cp_msp = NULL;          /* none unless this base is true size from 25 mm (never left from the last base) */
     if (ft_obj_scale() > 0 && mm >= 24.9) {          /* true size (2026-11-20; every size from 25 mm since 11-21: a cart stood where the figure goes): the model's space marked before the scene, so its subject and props keep out of it */
@@ -2546,6 +2550,7 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
             for (i = given; i < plans->n; i++) if (lay_scene(sc, plans->v[i], 0, 1)) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); break; }
         }
     }
+    thr_ph_mark("lay_scene");
     if (!plan && plans->n) {
         plan = !big ? plans->v[0] : plans->v[given < plans->n - 1 ? given : plans->n - 1];
         if (big) kv_push(notes, kv_str("no theme's subject found room: props only"));
@@ -2562,14 +2567,16 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
     }
     if (scene) {
         place_also(sc, plan); { int sv = sc_feat_push("rim backdrop"); rim_dressing(sc, plan); sc_feat_pop(sv); } place_props(sc, plan);          /* the backdrop: one detail, however many blocks */
-        style_made(sc, plan);
-        tier_features(sc, plan, fns, &late);
+        thr_ph_mark("also + rim + props");
+        style_made(sc, plan); thr_ph_mark("style details");
+        tier_features(sc, plan, fns, &late); thr_ph_mark("tier features");
         if (cp_msp) {          /* true size: the model's space cleared and level, the outcrops round it */
             grow_pebbles(sc, pmax(1.0, pmin(2.2, pow(sc->mm / 40.0, 0.7))));
             drop_tall_in(sc, cp_msp, cp_mbox, cp_mhx, cp_mhy, cp_mrad); if (terr(s)) R_(sm_clear_terrain(s, cp_msp)); uncover(sc, cp_msp); clear_cuts(sc, cp_msp);
             outcrops(sc);
         }
-        clutter(sc, plan, !big, (1 + t) * sc->K * sc->K);
+        thr_ph_mark("model space + outcrops");
+        { long t0 = thr_diag.tries, f0 = thr_diag.finds, a0 = thr_diag.accepted; clutter(sc, plan, !big, (1 + t) * sc->K * sc->K); thr_ph_mark("clutter"); thr_diag.cl_tries += thr_diag.tries - t0; thr_diag.cl_finds += thr_diag.finds - f0; thr_diag.cl_acc += thr_diag.accepted - a0; }
     } else {
         Geo *msp = NULL; int mbox = 0; double mrad = 0, mhx = 0, mhy = 0; cp_msp = NULL;          /* the model's space (true size from 40 mm): one level, cut clear of plates and steps */
         set_pal(sc, plan);
@@ -2591,33 +2598,37 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
             gl_push(&sc->taken, clear);
             if (env_final_or(0) >= 49.9) { GbArg g; g.sc = sc; if (cp_try(gb_, &g) < 0) cp_log(sc, "ground_big"); }
         }
-        small_scene(sc, plan);
-        style_made(sc, plan);
-        tier_features(sc, plan, fns, &late);
+        thr_ph_mark("set-up (small)"); small_scene(sc, plan); thr_ph_mark("small scene");
+        style_made(sc, plan); thr_ph_mark("style details");
+        tier_features(sc, plan, fns, &late); thr_ph_mark("tier features");
         if (ft_obj_scale() > 0 && sc->mm >= 39.9) grow_pebbles(sc, pmax(1.0, pmin(2.2, pow(sc->mm / 40.0, 0.7))));
         if (msp) { cp_msp = LIn(msp, sc->disc); cp_mbox = mbox; cp_mhx = mhx; cp_mhy = mhy; cp_mrad = mrad; }
         if (msp) { Geo *g = LIn(msp, sc->disc); drop_tall_in(sc, g, mbox, mhx, mhy, mrad); if (terr(s)) R_(sm_clear_terrain(s, g)); uncover(sc, g); clear_cuts(sc, g); }
         outcrops(sc);          /* the framing pieces: big stone or crystal at the rim */          /* a tank sits level: no split level, no plate edge under it */
-        clutter(sc, plan, 1, (1 + t) * sc->K * sc->K);
+        thr_ph_mark("model space + outcrops");
+        { long t0 = thr_diag.tries, f0 = thr_diag.finds, a0 = thr_diag.accepted; clutter(sc, plan, 1, (1 + t) * sc->K * sc->K); thr_ph_mark("clutter"); thr_diag.cl_tries += thr_diag.tries - t0; thr_diag.cl_finds += thr_diag.finds - f0; thr_diag.cl_acc += thr_diag.accepted - a0; }
     }
     {   int has_n = !(scene && big); NbArg a; double kgrow = ft_obj_scale() > 0 && sc->mm >= 39.9 ? pmax(1.0, pmin(2.2, pow(sc->mm / 40.0, 0.7))) : 1.0;
         cp_grow = kgrow;          /* true size on a big base: marks and the bare-ground fill larger too, fewer of them */
-        marks(sc, plan, has_n, (1 + t) * sc->K * sc->K * 0.6 / (kgrow * kgrow));
+        marks(sc, plan, has_n, (1 + t) * sc->K * sc->K * 0.6 / (kgrow * kgrow)); thr_ph_mark("marks");
         a.sc = sc; a.plan = plan; a.marks_only = 0; a.cracks = 0;
         if (cp_try(nb_, &a) < 0) cp_log(sc, "no_bare");
+        thr_ph_mark("no_bare (grid)");
         if (cp_msp) { drop_tall_in(sc, cp_msp, cp_mbox, cp_mhx, cp_mhy, cp_mrad); clear_cuts(sc, cp_msp); }          /* again: the details and marks laid after the first clearing (style details, fill) */
-        cp_release(s);
-        a.marks_only = 1; if (cp_try(nb_, &a) < 0) cp_log(sc, "no_bare");
+        cp_release(s); thr_ph_mark("clear again + release");
+        a.marks_only = 1; if (cp_try(nb_, &a) < 0) cp_log(sc, "no_bare"); thr_ph_mark("no_bare (grid)");
         cp_grow = 1.0;
         for (i = 0; i < late.n; i++) {
             int r = call_fn(late.v[i], s, rng, t);
             if (r < 0) cp_log(sc, late.v[i]->qualname && *late.v[i]->qualname ? late.v[i]->qualname : "late");
         }
-        if (cp_try(ce_, sc) < 0) cp_log(sc, "clear_edge");
-        a.marks_only = 0; a.cracks = 1; if (cp_try(nb_, &a) < 0) cp_log(sc, "no_bare");
+        thr_ph_mark("late features");
+        if (cp_try(ce_, sc) < 0) cp_log(sc, "clear_edge"); thr_ph_mark("clear edge");
+        a.marks_only = 0; a.cracks = 1; if (cp_try(nb_, &a) < 0) cp_log(sc, "no_bare"); thr_ph_mark("no_bare (grid)");
         if (cp_small_cap) small_cap(sc);          /* G1 part 2: the small-base cap (off by default) */
         if (cp_feet_pad && cp_msp) feet_pad(sc, pad_shape(sc));          /* G2: the feet pad, last, after every fill (off by default) */
     }
+    thr_ph_mark("caps + pad");
     free(late.v);
     for (i = 0; i < s->ops.n; i++) kmap_setdefault(&KD.col, s->ops.v[i]->kind ? s->ops.v[i]->kind->s : "None", "#8a8a8a");
     kv_set(plan, "miniature", kv_str(sc->mini));

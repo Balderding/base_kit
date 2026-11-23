@@ -1,5 +1,6 @@
 /* make.c: gg3.make(style, n) in C (see make.h). */
 #include <stdlib.h>
+#include "thrdiag.h"
 #include <string.h>
 #include <stdio.h>
 #include "make.h"
@@ -51,6 +52,7 @@ Scene *mk_make(const char *style, int n, CpOut *out, int *err) {
         snprintf(tt, sizeof tt, "%s#%d", s->title, k); free(s->title); s->title = _strdup(tt);
         return s;
     }
+    thr_ph_mark("(start)");
     t = (n - 1) / 5;
     snprintf(salt, sizeof salt, "%s%s", MKC.salt ? MKC.salt : "", MKC.reseed ? MKC.reseed : "");
     RND = salt[0] && MKC.random_mix;
@@ -59,6 +61,7 @@ Scene *mk_make(const char *style, int n, CpOut *out, int *err) {
     if (!s) { if (!*err) *err = SC_ERR; return NULL; }
     if (pl_terr(s)) T_init(s);
     else { s->has_objs = 1; gl_clear(&s->objs); gl_clear(&s->keepout); }
+    thr_ph_mark("mk: the style's base layout");
     s->has_base_ops = 1; ol_free(&s->base_ops); for (i = 0; i < s->ops.n; i++) ol_push(&s->base_ops, s->ops.v[i]);
     snprintf(seed, sizeof seed, "%s%dtier%s%s", style, n, MKC.salt ? MKC.salt : "", MKC.reseed ? MKC.reseed : ""); py_seed_str(&rng, seed);
     sf = MKC.style_fns ? MKC.style_fns : (MkStyleFn)bld_any("gg3", "style_fns", "MkStyleFn");
@@ -83,8 +86,10 @@ Scene *mk_make(const char *style, int n, CpOut *out, int *err) {
     if (MKC.scenes) {
         CpPools pools; pools.details = &F.details; pools.new20 = &F.new20;
         CPC.salt = MKC.salt; CPC.reseed = MKC.reseed;
+        thr_ph_mark("mk: style fns set-up");
         r = cp_compose(s, style, &mixr, &rng, t, &fns, &pools, out);
         lf_focus = NULL; lf_aimfn = NULL; PL.hboost = 1.0; cp_release(s);          /* finally: */
+        thr_ph_mark("mk: compose finish + release");
         cp_fnl_free(&fns); mk_style_fns_free(&F);
         if (r < 0) { *err = r; scene_free(s); return NULL; }
         {   const char *af = getenv("BBB_AUDIT");          /* the check: one JSON line per laid-out base (audit.h) */
