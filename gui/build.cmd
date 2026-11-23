@@ -45,9 +45,17 @@ set KIT=%CP%\runner.c %CP%\draw2d.c %CP%\pipeline.c %CP%\stylefns.c %CP%\make.c 
 rem BBB_NK=1: the window's Nuklear face (gui\nk\PLAN.md), still one exe: Nuklear is compiled in
 set NKF=
 if "%BBB_NK%"=="1" set NKF=-DBBB_NK -Ink nk\nk_ui.c -lshlwapi
-rem BBB_UI=gy: the window drawn by GUICy (work\PLAN-guicy-port.md); GUICY_DIR, default a guicy folder beside this repo's folder, holds guicy.h (read-only)
+rem BBB_UI=gy: the window drawn by GUICy (work\PLAN-guicy-port.md). GUICy is private and stays out of this public repo:
+rem guicy.h is taken from the GUICy repo (GUICY_DIR, default a guicy folder beside this repo's folder) at the commit in gui\guicy_pin.txt, into the
+rem git-ignored gui\guicy\. Without the GUICy repo this build stops and says so; the default (GDI+) build needs no GUICy.
 if "%GUICY_DIR%"=="" set GUICY_DIR=%~dp0..\..\guicy
-if "%BBB_UI%"=="gy" set NKF=-DBBB_GY -I"%GUICY_DIR%"
+if not "%BBB_UI%"=="gy" goto noguicy
+set /p GYPIN=<"%~dp0guicy_pin.txt"
+if not exist "%GUICY_DIR%\.git" (echo BBB_UI=gy needs the private GUICy repo in %GUICY_DIR% [set GUICY_DIR]. The normal build needs no GUICy. & exit /b 1)
+if not exist "%~dp0guicy" mkdir "%~dp0guicy"
+git -C "%GUICY_DIR%" show %GYPIN%:guicy.h > "%~dp0guicy\guicy.h" || (echo GUICy commit %GYPIN% [gui\guicy_pin.txt] is not in %GUICY_DIR%. & exit /b 1)
+set NKF=-DBBB_GY -I"%~dp0guicy"
+:noguicy
 clang %CLANG_FLAGS% -O2 -Wno-unused-function -Wno-unused-parameter -Wno-unsequenced -ffp-contract=off -fno-fast-math -DKIT_VERSION=\"%KITVER%\" -DKIT_COMMIT=\"%KITCOMMIT%\" -mwindows -static -I%CP% -I%CP%\manifold_static\include -o "%OUT%" %NKF% bbb_kit.c live.c %KIT% %CP%\tbbcap.cpp -I%CP%\manifold_static\include_tbb bbb_kit.res -L%CP%\geos_static\lib -L%CP%\manifold_static\lib -lgeos_c -lgeos -lmanifoldc -lmanifold -lClipper2 -ltbb12 -lstdc++ -lwinpthread -ld3d11 -ldxgi -ldxguid -luuid -lgdiplus -lole32 -lgdi32 -luser32 -lshell32 -lwinhttp -lbcrypt -lkernel32 -lm || exit /b 1
 rem the model pictures from the exe just built (its own models and sizes; kept ones are not drawn again), into previews.bin;
 rem when they changed, linked once more so the exe carries them

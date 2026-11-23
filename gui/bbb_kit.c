@@ -187,7 +187,12 @@ static const char *MINIS[] = { "default", "biped", "wide", "walker", "tripod", "
 
 static int S(double x) { return (int)(x * SC + 0.5); }
 static int snp(double v) { return (int)floor(v / PX + 0.5) * PX; }          /* to the nearest whole art pixel */
+#ifdef BBB_GY
+void gy_wake(void);          /* guicy.h: the GUICy face draws a new frame (it paints from its own last frame) */
+static void redraw(void) { gy_wake(); }
+#else
 static void redraw(void) { InvalidateRect(hMain, NULL, FALSE); }
+#endif
 static int npicked(void) { int i, k = 0; for (i = 0; i < ncell; i++) k += cells[i].picked && cells[i].state == ST_NONE; return k; }
 
 /* ---------- the log (Details) ---------- */

@@ -14,6 +14,8 @@ models/*/*.html
 release/
 # the model packs are fetched on the first run (tools/get_models.py), not kept in the repository
 models/*/
+# GUICy is private: the GUICy build copies guicy.h here from the GUICy repo (gui\guicy_pin.txt), never into git
+gui/guicy/
 # working notes stay on this PC
 HANDOFF.md
 NEXT_STEPS.md
