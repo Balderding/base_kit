@@ -10,20 +10,26 @@
 static int gyOn;          /* gy_attach took the window */
 /* the kit's own GUICy theme (the user, 2026-11-23: "a better theme so the buttons are easy to see", "stop using teal"):
    buttons clearly lighter than the panel, with a visible edge; the chosen thing and the main button green with dark text
-   (no teal, never red); headings gold. Every text pair passes 4.5:1. */
+   (no teal, never red); headings gold. Checked (work\rest\gy_contrast.py): every text 4.5:1 or more, a button's fill
+   against the panel 3:1 or more (it has no edge of its own yet). */
 static void gy_kit_theme(void) {
     gy_theme t = *gy_theme_get();
-    t.bg = GY_RGB(26, 28, 33); t.panel = GY_RGB(34, 37, 43); t.card = GY_RGB(46, 50, 58); t.border = GY_RGB(118, 124, 138);
+    t.bg = GY_RGB(16, 17, 20); t.panel = GY_RGB(22, 24, 28); t.card = GY_RGB(40, 43, 50); t.border = GY_RGB(118, 124, 138);
     t.text = GY_RGB(236, 238, 242); t.text_dim = GY_RGB(178, 184, 194); t.text_off = GY_RGB(120, 125, 134); t.heading = GY_RGB(232, 192, 92);
-    t.button = GY_RGB(70, 75, 86); t.button_hot = GY_RGB(92, 98, 112); t.button_down = GY_RGB(56, 60, 70);
+    t.button = GY_RGB(98, 103, 114); t.button_hot = GY_RGB(102, 107, 118); t.button_down = GY_RGB(84, 89, 100);
     t.accent = GY_RGB(104, 196, 112); t.accent_hot = GY_RGB(132, 214, 138); t.accent_text = GY_RGB(14, 22, 14);
-    t.field = GY_RGB(20, 22, 26); t.field_hot = GY_RGB(28, 31, 36); t.select = GY_RGB(46, 74, 128);
+    t.field = GY_RGB(12, 13, 16); t.field_hot = GY_RGB(20, 22, 26); t.select = GY_RGB(46, 74, 128);
     t.good = GY_RGB(104, 196, 112); t.warn = GY_RGB(232, 192, 92); t.divider = GY_RGB(60, 64, 74); t.divider_hot = GY_RGB(104, 196, 112); t.tip = GY_RGB(58, 62, 72);
     gy_theme_set(&t);
 }
 static float gySideW = -1;          /* the side panel's width in DIPs (gy_split); from sidew in the ini */
 
-static int gy_chip(const char *label, int on) { return on ? gy_select(label, 1) : gy_button(label); }          /* a choice: a button with its fill at rest, green when chosen */
+static int gy_chip(const char *label, int on) {          /* a choice: a button with its fill at rest; chosen: green AND a tick (not colour alone) */
+    char b[200]; const char *e = strstr(label, "##");
+    if (!on) return gy_button(label);
+    if (e) snprintf(b, sizeof b, "\xE2\x9C\x93 %.*s%s", (int)(e - label), label, e); else snprintf(b, sizeof b, "\xE2\x9C\x93 %s##%s", label, label);          /* the ID stays the label's */
+    return gy_select(b, 1);
+}
 static void gy_cols(int n) { float w[16]; int i; if (n > 16) n = 16; for (i = 0; i < n; i++) w[i] = 0; gy_row(n, w); }          /* n equal columns */
 static void gy_choice(const char *title, const char *const *items, int n, int cols, int sel, int kind) {          /* one of n: a click is act(kind, i) */
     int v = sel;
@@ -45,7 +51,7 @@ static void gy_sizes(int first, int n, int cols, int kind) {          /* the siz
 
 /* the size of things: the sizes in words, then one row on one ground line, all to one scale: the base from above (and
    the model's space on it, dashed), a crate, a barrel, then the man from the side (obj_slider in bbb_kit.c) */
-static void gy_obj_words(void) {          /* inside the scroll: the sizes in words (the picture needs gap 6) */
+static void gy_obj_words(void) {          /* the sizes in words */
     double man = GAMEMM[selScale], mpm = man / 1.8 * OBJM[selObj]; gy_color dim = gy_theme_get()->text_dim;
     if (obj_classic()) gy_text_col(dim, "Map look: things a third of true size, a small scene");
     else gy_text_col(dim, "%s crate %.0f mm, barrel %.0f mm, man %.0f mm", selObj == OBJ_TRUE ? "True:" : selObj < OBJ_TRUE ? "Smaller:" : "Chunkier:", 0.8 * mpm, 0.6 * mpm, man);
@@ -55,9 +61,6 @@ static void gy_obj_picture(void) {
     const char *xx = strchr(SIZES[selSize], 'x'), *mini = selMini ? MINIS[selMini] : "default"; gy_rect r; int wide;
     gy_color ground = GY_RGB(0x5A, 0x52, 0x46), edge = gy_theme_get()->border, dim = gy_theme_get()->text_dim, gold = gy_theme_get()->heading, acc = gy_theme_get()->accent;
     if (xx) B = atof(xx + 1);
-    if (obj_classic()) gy_text_col(dim, "Map look: things a third of true size, a small scene");
-    else gy_text_wrap(selObj == OBJ_TRUE ? "True size." : selObj < OBJ_TRUE ? "Smaller than true size." : "Chunkier than true size.");
-    gy_text_col(dim, "crate %.0f mm, barrel %.0f mm, man %.0f mm", 0.8 * mpm, 0.6 * mpm, man);
     gy_row_h(128); gy_spacer(); r = gy_last_rect(); gy_row_h(0);
     gy_canvas_box(r, gy_theme_get()->bg, edge, 6, 1);
     {   double g = 2.0, cm = 0.8 * mpm, bm = 0.6 * mpm, mwm = man * 0.3, tot = A + g * 3 + cm + bm + mwm, gl = r.y + r.h - 10, pk, bw, bh, bx, by, cx, cy, px;
@@ -105,8 +108,8 @@ static void gy_side(void) {
         gy_choice("GAME SCALE  (HOW TALL A MAN IS)", SCALES, 3, 3, selScale, H_SCALE);
         {   int v = selObj;
             gy_section("SIZE OF THINGS ON TOP");
-            if (gy_slider_i("##obj", &v, 0, NOBJ - 1) && v != selObj) act(H_OBJ, v);          /* the picture stays out of the scroll until GUICy gap 6 */
-            gy_obj_words();
+            if (gy_slider_i("##obj", &v, 0, NOBJ - 1) && v != selObj) act(H_OBJ, v);
+            gy_obj_words(); gy_obj_picture();
         }
         gy_choice("STYLE STRENGTH  (2 = BOLDER FOR PAINT)", STRENGTHS, NSTR, 5, selStr, H_STR);
         gy_choice("PRINTER  (GRAIN AND SMALLEST DETAIL)", PRINTERS, 2, 2, selPrinter, H_PRINTER);
