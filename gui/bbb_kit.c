@@ -843,6 +843,14 @@ static void live_pic(const LiveC *L, int x, int y, int w, int h) {
 }
 /* rows over time: one row per base of this build, coloured by what it was doing when (layout, height field, mesh, picture, check) */
 static int rows_count(void) { int i, k = 0; for (i = 0; i < ncell; i++) k += cells[i].lv && cells[i].lv->nseg; return k > 12 ? 12 : k; }
+static int big_choose(void) {          /* which base the Big view shows: the one clicked, else the oldest one building; -1: no Big view now */
+    int i, building = 0, b = -1; double best = 1e300;
+    for (i = 0; i < ncell; i++) building += cells[i].state == ST_BUILDING;
+    if (busy != 2 || lvView != 2 || !building) return -1;
+    if (bigPick >= 0 && bigPick < ncell && cells[bigPick].state == ST_BUILDING) return bigPick;
+    for (i = 0; i < ncell; i++) if (cells[i].state == ST_BUILDING) { double t0 = cells[i].lv && cells[i].lv->have ? cells[i].lv->nt.t0 : 1e299; if (b < 0 || t0 < best) { b = i; best = t0; } }
+    return b;
+}
 static void rows(int x, int y, int w, int h) {
     static const WCHAR *nm[5] = { L"laying out", L"height field", L"mesh", L"picture", L"check" };
     int i, k = 0, lw = S(150), j, lx = x, most = (h - S(20)) / S(14); double t = now_unix(), t0 = jobT0, t1 = t, rh = S(14);
@@ -1277,13 +1285,8 @@ static void paint(HDC out, int W, int H) {
 
     /* the middle: the choices */
     {          /* the live view while building: which base the Big view shows, and the rows over time under the cards */
-        int building = 0, nrw = busy == 2 && lvRows ? rows_count() : 0; double best = 1e300;
-        for (i = 0; i < ncell; i++) building += cells[i].state == ST_BUILDING;
-        bigNow = -1;
-        if (busy == 2 && lvView == 2 && building) {
-            if (bigPick >= 0 && bigPick < ncell && cells[bigPick].state == ST_BUILDING) bigNow = bigPick;
-            else for (i = 0; i < ncell; i++) if (cells[i].state == ST_BUILDING) { double t0 = cells[i].lv && cells[i].lv->have ? cells[i].lv->nt.t0 : 1e299; if (bigNow < 0 || t0 < best) { bigNow = i; best = t0; } }          /* the oldest one building */
-        }
+        int nrw = busy == 2 && lvRows ? rows_count() : 0;
+        bigNow = big_choose();
         rowsH = nrw && bigNow < 0 ? S(28) + nrw * S(14) + S(10) : 0;
         rowsN = nrw;
     }
@@ -1798,6 +1801,11 @@ static int test_deep(int n) { volatile char pad[4096]; pad[0] = (char)n; return 
 #ifdef BBB_GY
 #include "gy_face.c"          /* BBB_UI=gy: the window drawn by GUICy (work\PLAN-guicy-port.md) */
 #endif
+#ifdef BBB_GY
+#define GYSHOT_OR(q) if (gyOn) gy_shot_view(q); else          /* a test shot: GUICy's own frame when it draws the window */
+#else
+#define GYSHOT_OR(q)
+#endif
 /* the keys (both faces): what a key press does; GDI+: from WM_KEYDOWN / WM_CHAR, GUICy: from gy_key_pressed */
 static void app_keydown(HWND h, WPARAM w) {
     (void)h;
@@ -1931,7 +1939,7 @@ static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (selftest && GetEnvironmentVariableA("BBB_LIVE_SHOTS", NULL, 0)) {          /* a test: pictures of the three views while laying out, then while the height field is cut */
                 static int got[2]; int k, ph = -1, keep = lvView;
                 for (k = 0; k < ncell; k++) { LiveC *L = cells[k].lv; if (!L || !L->have) continue; if (!got[0] && L->npoly > 20 && !L->plan) ph = 0; else if (!got[1] && L->plan && !strcmp(L->nt.stage, "field") && L->nt.ntile) ph = 1; }
-                if (ph >= 0) { WCHAR q[MAX_PATH]; got[ph] = 1; for (k = 0; k < 3; k++) { lvView = k; swprintf(q, MAX_PATH, L"%ls.live_%ls_%hs.bmp", stShot, ph ? L"field" : L"layout", VIEWS[k]); capture(q); } lvView = keep; }
+                if (ph >= 0) { WCHAR q[MAX_PATH]; got[ph] = 1; for (k = 0; k < 3; k++) { lvView = k; swprintf(q, MAX_PATH, L"%ls.live_%ls_%hs.bmp", stShot, ph ? L"field" : L"layout", VIEWS[k]); GYSHOT_OR(q) capture(q); } lvView = keep; }
             }
             return 0;
         }
@@ -2035,7 +2043,9 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmdA, int show) {
     }
     if (!selftest || GetEnvironmentVariableA("BBB_TEST_USERINI", NULL, 0)) ini(0);          /* a test may read a copy of the user's settings (out\bbb_kit.ini beside the test exe) */
     if (selftest && !GetEnvironmentVariableA("BBB_TEST_USERINI", NULL, 0)) { char e[8]; moreOpen = !(GetEnvironmentVariableA("BBB_TEST_MORE", e, sizeof e) && e[0] == '0'); }          /* U2: tests see every setting unless BBB_TEST_MORE=0 */
-    swprintf(liveDir, MAX_PATH, L"%ls\\out\\.live", kit); swprintf(liveTimes, MAX_PATH, L"%ls\\out\\live_times.txt", kit);          /* the live view's notes and time history */
+    { WCHAR orr[MAX_PATH]; DWORD k = GetEnvironmentVariableW(L"BBB_OUT_ROOT", orr, MAX_PATH);          /* the job writes its notes to .live in its out folder (BBB_OUT_ROOT in tests): read them there */
+      if (k && k < MAX_PATH) swprintf(liveDir, MAX_PATH, L"%ls\\.live", orr); else swprintf(liveDir, MAX_PATH, L"%ls\\out\\.live", kit); }
+    swprintf(liveTimes,MAX_PATH, L"%ls\\out\\live_times.txt", kit);          /* the live view's notes and time history */
     speed_env();          /* the speed switches, for every job started from here on */
     make_fonts();
 #ifdef BBB_NK
