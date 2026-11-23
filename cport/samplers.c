@@ -1,6 +1,7 @@
 /* samplers.c: survey group G8: the samplers and the removal helpers of scenes.py (see samplers.h). Each function
    names the Python routine it copies; the Python text is quoted where the order of operations matters. */
 #include <stdlib.h>
+#include "thrdiag.h"
 #include <string.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -928,7 +929,9 @@ static int bare_one(const GeoList *ps, double lim, double big, GPtrs *small, GPt
         shp_bounds(q->g, bb); m = bm_slot(q->uid);
         if (bm_same(m, q, lim, ar, bb)) { e = m->empty; bare_memo_hits++; }
         else {
+            double tb0 = thr_ms();
             GEOSGeometry *b = shp_buffer(q->g, -lim * 0.9, 4, SHP_CAP_ROUND, SHP_JOIN_ROUND, 5.0, 0);
+            thr_diag.bare_buf += thr_ms() - tb0;          /* PLAN-threads B, measure only */
             if (!b) return SC_ERR;
             e = shp_is_empty(b); shp_free(b);
             if (!m->uid) bmemo_n++;
@@ -946,7 +949,8 @@ static int bare_one(const GeoList *ps, double lim, double big, GPtrs *small, GPt
     return 0;
 }
 int sm_bare_grid(const Scene *s, double lim, double **P_, double **d_, int64_t *n_) {
-    double big = 3.1416 * lim * lim * 1.5, r, st, *P, *d; GPtrs small = { 0 }, rings = { 0 }; int i, k, rc = 0; int64_t n, j;
+    double big = 3.1416 * lim * lim * 1.5, r, st, *P, *d; GPtrs small = { 0 }, rings = { 0 }; int i, k, rc = 0; int64_t n, j; double tg0 = thr_ms(), tn0;
+    thr_diag.bare_calls++;
     GEOSGeometry **pts;
     *P_ = *d_ = NULL; *n_ = 0;
     for (i = 0; rc >= 0 && i < s->ops.n; i++) rc = bare_one(&s->ops.v[i]->polys, lim, big, &small, &rings);
@@ -960,6 +964,7 @@ int sm_bare_grid(const Scene *s, double lim, double **P_, double **d_, int64_t *
     n = np_bare_grid(r, st, P, n);
     pts = (GEOSGeometry **)malloc(sizeof(GEOSGeometry *) * (size_t)n);
     for (j = 0; j < n; j++) { pts[j] = shp_point(P[2 * j], P[2 * j + 1]); d[j] = INFINITY; }
+    tn0 = thr_ms();
     for (k = 0; rc >= 0 && k < 2; k++) {
         const GPtrs *gs = k ? &rings : &small; double off = k ? 0.5 : 0.0; ShpTree *t;
         if (!gs->n) continue;
@@ -973,8 +978,10 @@ int sm_bare_grid(const Scene *s, double lim, double **P_, double **d_, int64_t *
         }
         shp_tree_free(t);
     }
+    thr_diag.bare_near += thr_ms() - tn0;
     for (j = 0; j < n; j++) shp_free(pts[j]);
     free(pts); free((void *)small.v); free((void *)rings.v);
+    thr_diag.bare_total += thr_ms() - tg0;
     if (rc < 0) { free(P); free(d); return SC_ERR; }
     *P_ = P; *d_ = d; *n_ = n;
     return 0;

@@ -908,7 +908,7 @@ typedef struct { char base[160]; int n, ok, ntries, detail; Try tries[9]; } Base
 typedef struct RunSet RunSet;
 struct RunSet {
     const char *style, *salt; double SIZE, OVAL[2]; int oval; double SCALE, LAYOUT; char out[MAX_PATH * 3], size_tag[64], ovtag[64];          /* oval: 1 an oval, 2 a square or rectangle; ovtag: "AxB" / "AxBr" for KIT_OVAL */
-    int workers, nnums, *nums; volatile LONG next, flagged, stop; ULONGLONG t0;
+    int workers, nnums, *nums; volatile LONG next, flagged, stop, active; ULONGLONG t0;          /* active: bases building right now (their rock threads follow it) */
     CRITICAL_SECTION lock; Recent *recent; int nrecent; Bridge *free_br; int nfree, capfree;
     WCHAR *envw; const EnvSet *env; int nenv; BaseRes *res; int nres;
     void (*done)(RunSet *rs, BaseRes *r, void *ctx); void *done_ctx;          /* gui_job: one base finished (its OK / FLAG line) */
@@ -919,9 +919,21 @@ static void rs_print(const char *fmt, ...) {          /* a line run_set prints: 
 }
 /* settings "workers": "auto" (or 0 / "") = half the CPU cores, at most 4 (step 5 of the speed plan, 2026-11-22), else
    the number given; at least 1. Bases built at once, and the choice cards drawn at once. */
+static int kit_cores(void) { char e[16]; if (GetEnvironmentVariableA("BBB_TEST_CORES", e, sizeof e) && atoi(e) > 0) return atoi(e); return (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }          /* BBB_TEST_CORES: a test may say how many cores the machine has */
+static int speed_light(void) {          /* settings "speed": "light" = the old caps (gaming); else max. KIT_SPEED overrides */
+    char e[16]; if (GetEnvironmentVariableA("KIT_SPEED", e, sizeof e)) return !_stricmp(e, "light");
+    runner_cfg_init(); { JV *s = cfg_get("speed"); return s && s->t == 4 && !_stricmp(s->s, "light"); }
+}
 static int workers_auto(void) {
     runner_cfg_init(); JV *w = cfg_get("workers"); int n;
-    if (!w || (w->t == 4 && (!strcmp(w->s, "auto") || !w->s[0] || !strcmp(w->s, "0"))) || (w->t == 3 && w->d == 0)) { int c = (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS) / 2; n = c > 4 ? 4 : c; }
+    if (!w || (w->t == 4 && (!strcmp(w->s, "auto") || !w->s[0] || !strcmp(w->s, "0"))) || (w->t == 3 && w->d == 0)) {
+        int cores = kit_cores();
+        if (speed_light()) { int c = cores / 2; n = c > 4 ? 4 : c; }          /* light: half the cores, at most 4 */
+        else {          /* max (the user, 2026-11-23: as many as it can, dynamic): half the cores, as many as free memory holds now (~700 MB a base), at most 16 */
+            MEMORYSTATUSEX ms; int bym; ms.dwLength = sizeof ms; n = cores / 2; if (n > 16) n = 16;
+            if (GlobalMemoryStatusEx(&ms)) { bym = (int)(ms.ullAvailPhys / (700ull << 20)); if (bym < n) n = bym; }
+        }
+    }
     else n = w->t == 3 ? (int)w->d : atoi(w->s);
     return n < 1 ? 1 : n;
 }
@@ -930,7 +942,7 @@ static double base_limit(const RunSet *rs) { double f = (rs->SIZE / 30.0) * (rs-
 static int threads_kit(void) {          /* cmesh.threads() */
     char e[16]; int v;
     if (GetEnvironmentVariableA("KIT_THREADS", e, sizeof e) && e[0] && strspn(e, "0123456789") == strlen(e)) v = atoi(e);
-    else { JV *c = cfg_get("cpu_threads"); if (!c || c->t == 2) v = (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); else if (c->t == 1 || c->t == 0) v = 0; else v = (int)c->d; }
+    else { JV *c = cfg_get("cpu_threads"); if (!c || c->t == 2) { char tc[16]; v = GetEnvironmentVariableA("BBB_TEST_CORES", tc, sizeof tc) && atoi(tc) > 0 ? atoi(tc) : (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); } else if (c->t == 1 || c->t == 0) v = 0; else v = (int)c->d; }
     return v <= 1 ? 0 : v > 256 ? 256 : v;
 }
 int runner_threads(void) { runner_cfg_init(); return threads_kit(); }
@@ -1067,7 +1079,10 @@ static void build_once(RunSet *rs, Bridge *br, int n, const char *variant, Built
     memset(B, 0, sizeof *B); ULONGLONG t = GetTickCount64(); char name[160]; nm(rs, n, name, sizeof name);
     char png2d[MAX_PATH * 3]; snprintf(B->path, sizeof B->path, "%s/%s/%s.stl", rs->out, rs->style, name); snprintf(png2d, sizeof png2d, "%.*s_2d.png", (int)strlen(B->path) - 4, B->path);
     char dir[MAX_PATH * 3]; snprintf(dir, sizeof dir, "%s\\%s", rs->out, rs->style); make_dirs(dir);
-    Sb rq = { 0 }; sb_printf(&rq, "{\"n\": %d, \"variant\": ", n); json_str(&rq, variant); sb_puts(&rq, ", \"name\": "); json_str(&rq, name); sb_puts(&rq, ", \"png2d\": "); json_str(&rq, png2d); sb_puts(&rq, "}");
+    int rock_threads;          /* dynamic (the user, 2026-11-23): the cores / the bases building right now, 1..8; light: 2 */
+    {   int cores = kit_cores(); LONG act = rs->active > 0 ? rs->active : 1;
+        rock_threads = speed_light() ? 2 : (int)(cores / act); if (rock_threads < 1) rock_threads = 1; if (rock_threads > 8) rock_threads = 8; }
+    Sb rq = { 0 }; sb_printf(&rq, "{\"n\": %d, \"threads\": %d, \"variant\": ", n, rock_threads); json_str(&rq, variant); sb_puts(&rq, ", \"name\": "); json_str(&rq, name); sb_puts(&rq, ", \"png2d\": "); json_str(&rq, png2d); sb_puts(&rq, "}");
     unsigned char **bl; size_t *ln; int nb;
     int r = layout_python_build(br, rq.s, base_limit(rs), &B->head, &bl, &ln, &nb); free(rq.s);
     ULONGLONG tq = GetTickCount64(); B->t_lay = (tq - t) / 1000.0;
@@ -1360,7 +1375,7 @@ static DWORD WINAPI rs_worker(void *a) {          /* ThreadPoolExecutor(workers)
     for (;;) {
         LONG i = InterlockedIncrement(&rs->next) - 1; if (i >= rs->nnums) break;
         if (rs->stop || runner_stop) continue;
-        BaseRes *R = &rs->res[i]; one_base(rs, rs->nums[i], R);
+        BaseRes *R = &rs->res[i]; InterlockedIncrement(&rs->active); one_base(rs, rs->nums[i], R); InterlockedDecrement(&rs->active);          /* the bases building right now */
         EnterCriticalSection(&rs->lock);
         Try *last = &R->tries[R->ntries ? R->ntries - 1 : 0];
         if (R->ok) {
@@ -1631,7 +1646,11 @@ static int job_build(Args *a, const char *style) {
         rs_print("seed   : %s   folder: %s", rs.salt, rs.out);
         rs.workers = cfg_bool("live", 0) ? 1 : 0;
         { const char *wk = opt(a, "--workers", ""); if (wk[0] && atoi(wk) > 0) rs.workers = atoi(wk); }          /* --workers N: honoured (it was silently ignored, 2026-11-23) */
-        if (!rs.workers) rs.workers = workers_auto();          /* step 5: half the cores, at most 4 bases at once (was a third, at most 12) */
+        if (!rs.workers) rs.workers = workers_auto();
+        {   /* the speed for the helpers this job starts: KIT_SPEED, and the rocks' threads a base (unless set by hand) */
+            SetEnvironmentVariableA("KIT_SPEED", speed_light() ? "light" : "max");
+            rs_print("speed: %s, up to %d bases at once%s", speed_light() ? "light" : "max", rs.workers, speed_light() ? ", rocks on 2 threads a base" : ", each base's rocks on the cores free when it starts");
+        }          /* step 5: half the cores, at most 4 bases at once (was a third, at most 12) */
         rs.nums = nums[g]; rs.nnums = nn[g];
         /* the layout helpers' environment: gui_job's + run_set's + build_once's */
         EnvSet es[24]; int ne = 0;

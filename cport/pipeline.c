@@ -450,6 +450,7 @@ static char RESEED_B[256], NAME_B[256]; static char *PLAN_B;
 static void layout_build(const char *style, const KVal *req, MgBuf *o) {
     int n = req_i(req, "n", 0), err = 0, km, bad = 0, np, r; CpOut out; Scene *s; BcScene b; MgBuilt bt; MgBuf bbd = { 0 }; MgStrs errs = { 0 };
     const GEOSGeometry **pads; MgJ h, rep; char t[256]; const char *salt_keep = MKC.salt; KVal *plan = kv_get(req, "plan");
+    { extern int ork_req_threads; ork_req_threads = req_i(req, "threads", 2); }          /* the runner's dynamic rock threads for this base */
     snprintf(RESEED_B, sizeof RESEED_B, "%s", req_s(req, "variant", "")); snprintf(NAME_B, sizeof NAME_B, "%s", req_s(req, "name", ""));
     MKC.reseed = CPC.reseed = RESEED_B;
     free(PLAN_B); PLAN_B = NULL;
@@ -517,7 +518,7 @@ static void layout_build(const char *style, const KVal *req, MgBuf *o) {
                 if (pg) pg(GetCurrentProcess(), &pm, sizeof pm);
                 fprintf(df, "%s scene %.0f setup %.0f make %.0f pre %.0f final %.0f finds %ld tries %ld accepted %ld hist", s->name, (double)(tl1 - tl0), thr_diag.setup, thr_diag.make, thr_diag.pre, thr_diag.final_, thr_diag.finds, thr_diag.tries, thr_diag.accepted);
                 for (int q = 0; q < 12; q++) fprintf(df, " %ld", thr_diag.acc_hist[q]);
-                fprintf(df, " bare memo %lld/%lld | groups %.0f | shells %.0f s3 %.0f smooth %.0f chains %ld chain_max %.0f ork %.0f | peak %.0f MB\n", bare_memo_hits, bare_memo_hits + bare_memo_miss, (double)(tl2 - tl1), (double)(tl3 - tl2), thr_diag.shells_s3, thr_diag.shells_smooth, thr_diag.chains, thr_diag.chain_max, thr_diag.shells_ork, pm.PeakWorkingSetSize / 1048576.0);
+                fprintf(df, " bare memo %lld/%lld calls %ld buf %.0f near %.0f total %.0f | groups %.0f | shells %.0f s3 %.0f smooth %.0f chains %ld chain_max %.0f ork %.0f | peak %.0f MB\n", bare_memo_hits, bare_memo_hits + bare_memo_miss, thr_diag.bare_calls, thr_diag.bare_buf, thr_diag.bare_near, thr_diag.bare_total, (double)(tl2 - tl1), (double)(tl3 - tl2), thr_diag.shells_s3, thr_diag.shells_smooth, thr_diag.chains, thr_diag.chain_max, thr_diag.shells_ork, pm.PeakWorkingSetSize / 1048576.0);
                 fclose(df); } }
         h = mgj_dict();
         mgj_set(&h, "t_scene", mgj_float((tl1 - tl0) / 1000.0)); mgj_set(&h, "t_input", mgj_float((tl2 - tl1) / 1000.0)); mgj_set(&h, "t_shells", mgj_float((tl3 - tl2) / 1000.0));

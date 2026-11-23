@@ -244,9 +244,10 @@ done:
 
 /* PLAN-threads C: how many threads the rocks use: BBB_LAYOUT_THREADS, else settings layout_threads, else 2 (light).
    1 = today's exact serial code. */
-static int ork_threads(void) {
-    const char *e = getenv("BBB_LAYOUT_THREADS"); int v = e && *e ? atoi(e) : runner_cfg_num_i("layout_threads", 2);
-    return v < 1 ? 1 : v > 3 ? 3 : v;
+int ork_req_threads = 2;          /* from the runner's layout request (dynamic: cores / bases building now); the helper serves one request at a time */
+static int ork_threads(void) {          /* BBB_LAYOUT_THREADS (tests), else settings layout_threads (by hand), else the request's */
+    const char *e = getenv("BBB_LAYOUT_THREADS"); int v = e && *e ? atoi(e) : runner_cfg_num_i("layout_threads", ork_req_threads);
+    return v < 1 ? 1 : v > 8 ? 8 : v;          /* at most 8 (the user: as many threads as we can) */
 }
 typedef struct { int i, j; double ar; } OrkPair;
 typedef struct { const int *first; const int *count; const int *members; const SmShellXf *xf; double H; const GEOSGeometry *rim; MgMesh *m; int *rc; char (*err)[200]; } OrkJob;
@@ -311,7 +312,7 @@ void ork_build(const SmShellXf *xf, double H, int has_oval, double A, double B, 
     qsort(PC, (size_t)NPC, sizeof(OrkPiece), cmp_area);
     /* the rocks: a piece joins the one it mostly stands in, when it is higher (a tier, a heap's band, a lump on top) */
     UF = (int *)malloc(sizeof(int) * (size_t)NPC); for (int i = 0; i < NPC; i++) UF[i] = i;
-    {   int T = ork_threads();
+    {   int T = ork_threads(); extern void tbb_cap(void); tbb_cap();          /* Manifold's threads capped for this process (the speed setting) */
         if (T > 1 && NPC > 1) { ork_build_mt(T, xf, H, rim, out, skipped, nrocks); free(UF); UF = NULL; shp_free(rim); return; }          /* PLAN-threads C */
     }
     for (int i = 0; i < NPC; i++) for (int j = i + 1; j < NPC; j++) {
