@@ -8,14 +8,28 @@
 #define GUICY_IMPLEMENTATION
 #include "guicy.h"
 static int gyOn;          /* gy_attach took the window */
+/* the kit's own GUICy theme (the user, 2026-11-23: "a better theme so the buttons are easy to see", "stop using teal"):
+   buttons clearly lighter than the panel, with a visible edge; the chosen thing and the main button green with dark text
+   (no teal, never red); headings gold. Every text pair passes 4.5:1. */
+static void gy_kit_theme(void) {
+    gy_theme t = *gy_theme_get();
+    t.bg = GY_RGB(26, 28, 33); t.panel = GY_RGB(34, 37, 43); t.card = GY_RGB(46, 50, 58); t.border = GY_RGB(118, 124, 138);
+    t.text = GY_RGB(236, 238, 242); t.text_dim = GY_RGB(178, 184, 194); t.text_off = GY_RGB(120, 125, 134); t.heading = GY_RGB(232, 192, 92);
+    t.button = GY_RGB(70, 75, 86); t.button_hot = GY_RGB(92, 98, 112); t.button_down = GY_RGB(56, 60, 70);
+    t.accent = GY_RGB(104, 196, 112); t.accent_hot = GY_RGB(132, 214, 138); t.accent_text = GY_RGB(14, 22, 14);
+    t.field = GY_RGB(20, 22, 26); t.field_hot = GY_RGB(28, 31, 36); t.select = GY_RGB(46, 74, 128);
+    t.good = GY_RGB(104, 196, 112); t.warn = GY_RGB(232, 192, 92); t.divider = GY_RGB(60, 64, 74); t.divider_hot = GY_RGB(104, 196, 112); t.tip = GY_RGB(58, 62, 72);
+    gy_theme_set(&t);
+}
 static float gySideW = -1;          /* the side panel's width in DIPs (gy_split); from sidew in the ini */
 
+static int gy_chip(const char *label, int on) { return on ? gy_select(label, 1) : gy_button(label); }          /* a choice: a button with its fill at rest, green when chosen */
 static void gy_cols(int n) { float w[16]; int i; if (n > 16) n = 16; for (i = 0; i < n; i++) w[i] = 0; gy_row(n, w); }          /* n equal columns */
 static void gy_choice(const char *title, const char *const *items, int n, int cols, int sel, int kind) {          /* one of n: a click is act(kind, i) */
     int v = sel;
     if (title) gy_section(title);
     gy_cols(cols); gy_id_push(kind);
-    if (gy_chips(items, n, &v) && v != sel) act(kind, v);
+    for (v = 0; v < n; v++) { gy_id_push(v); if (gy_chip(items[v], v == sel) && v != sel) act(kind, v); gy_id_pop(); }          /* each a real button: easy to see */
     gy_id_pop(); gy_row(0, NULL);
 }
 static void gy_onoff(const char *label, int on, int kind, int idx) { int v = on; gy_id_push(kind * 16 + idx + 1); if (gy_check(label, &v)) act(kind, idx); gy_id_pop(); }
@@ -24,7 +38,7 @@ static void gy_sizes(int first, int n, int cols, int kind) {          /* the siz
     gy_cols(cols);
     for (i = 0; i < n; i++) {
         int q = first + i, on = sizeMulti ? (int)((sizeMask >> q) & 1u) : selSize == q;
-        gy_id_push(q + 1000); if (gy_select(SIZES[q], on)) act(kind, i); gy_id_pop();
+        gy_id_push(q + 1000); if (gy_chip(SIZES[q], on)) act(kind, i); gy_id_pop();
     }
     gy_row(0, NULL);
 }
@@ -71,7 +85,7 @@ static void gy_side(void) {
         gy_row(3, (float[]){ 34, 0, 34 });
         if (gy_button("<##theme")) act(H_THEME, -1);
         if (tn) snprintf(b, sizeof b, "%s  (%d of %d)##theme", tn, selTheme, nt); else snprintf(b, sizeof b, "Any of its %d themes##theme", nt);
-        if (gy_select(b, tn != NULL)) act(H_THEME, 0);
+        if (gy_chip(b, tn != NULL)) act(H_THEME, 0);
         if (gy_button(">##theme")) act(H_THEME, 1);
         gy_row(0, NULL);
     }
@@ -85,7 +99,7 @@ static void gy_side(void) {
         gy_section("HOW MANY BASES  (1 TO 20)");
         if (gy_number_i("How many##count", &v, 1, 20) && v != selCount) act(H_COUNT, v - selCount);
     }
-    if (gy_select(moreOpen ? "Fewer settings  (M)" : "More settings  (M)", moreOpen)) act(H_FOLD, 0);          /* U2: the fold */
+    if (gy_chip(moreOpen ? "Fewer settings  (M)##fold" : "More settings  (M)##fold", moreOpen)) act(H_FOLD, 0);          /* U2: the fold */
     if (moreOpen) {
         gy_choice("THE MINIATURE IT IS FOR", MINIS, 13, 3, selMini, H_MINI);
         gy_choice("GAME SCALE  (HOW TALL A MAN IS)", SCALES, 3, 3, selScale, H_SCALE);
@@ -106,7 +120,7 @@ static void gy_side(void) {
             gy_section(setSave ? "SAVED SETS  (NOW CLICK A SET TO SAVE INTO)" : "SAVED SETS  (CLICK TO LOAD)");
             gy_cols(4);
             for (k = 0; k < 3; k++) { WCHAR sec[8]; swprintf(sec, 8, L"set%d", k + 1); snprintf(b, sizeof b, GetPrivateProfileIntW(sec, L"saved", 0, p) ? "Set %d##set%d" : "Set %d -##set%d", k + 1, k); if (gy_button(b)) act(H_SET, k); }
-            if (gy_select(setSave ? "Saving...##set" : "Save to a set##set", setSave)) act(H_SET, 3);
+            if (gy_chip(setSave ? "Saving...##set" : "Save to a set##set", setSave)) act(H_SET, 3);
             gy_row(0, NULL);
         }
         gy_onoff("Allow overhangs (needs supports)", selSup, H_SUP, 0);
@@ -145,7 +159,8 @@ static void gy_ui(void) {
     if ((int)gySideW != sideWant) sideWant = (int)gySideW;          /* saved as sidew, as before */
 }
 static void gy_frames(void) {          /* from the message loop: every frame GUICy asked for */
-    int n = 0;
+    int n = 0; static int themed;
+    if (gyOn && !themed) { themed = 1; gy_kit_theme(); }
     while (gyOn && gy_wants_frame() && n++ < 4) { gy_begin(); gy_ui(); gy_end(); }
     if (gyOn && selftest && n) { static int wheeled; char e[32]; int cx, cy; if (!wheeled && GetEnvironmentVariableA("BBB_TEST_GYWHEEL", e, sizeof e) && sscanf(e, "%d,%d", &cx, &cy) == 2) {          /* a test: wheel notches down over x */
         POINT pt = { cx, 300 }; wheeled = 1; ClientToScreen(hMain, &pt); PostMessageW(hMain, WM_MOUSEMOVE, 0, MAKELPARAM(cx, 300)); while (cy-- > 0) PostMessageW(hMain, WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)(short)-120), MAKELPARAM(pt.x, pt.y)); } }
