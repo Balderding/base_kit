@@ -733,7 +733,8 @@ The old Python kit's own keys (the SolidCraft path, its merge and chamfer timing
 | `min_cut_mm` | 0.3 | Cuts narrower than this are widened. 0 = off |
 | `cart_on_track` | true | A cart by a track stands on its rails |
 | `mend_thin_faces` | false | When a picked design fails the print check on a mesh fault (not a closed solid, loose pieces), build the same design once more with faces thinner than 0.02 mm given their neighbour's height (no point moves) before making a different variant; the card says MENDED. It mends some failures, not all |
-| `layout_threads` | 2 | How many threads the organic rocks of one base are built on (1 = one at a time, as before 2.5; at most 3). The bases come out the same either way |
+| `speed` | "max" | "max": as many threads as the PC has, decided as the work goes (up to half the cores of bases at once, as many as free memory holds; each base's rocks on the cores free when it starts; Manifold on every core). "light": at most 4 bases at once and 2 rock threads, for playing a game meanwhile. The building work always runs below normal priority, and the bases come out the same either way |
+| `layout_threads` | (auto) | The threads one base's organic rocks are built on, by hand (1 = one at a time; at most 8). Left out: decided by `speed`. The bases come out the same either way |
 | `print_plate` | false | Also writes `plate.3mf` (and `plate_2.3mf` ...): all the picked bases on the printer's bed, one object each, 3 mm apart (FDM 256 x 256 mm, resin 200 x 125 mm). The STLs are unchanged |
 | `feet_pad` | false | A clear spot for the figure's feet where it stands: an oval about 18 x 12 mm for a 32 mm figure (1.5 times for many-legged models, a tank's box for tracked ones) keeps only the ground and its texture; low rails and floors passing under it stay |
 | `small_base_cap` | false | On a base under 33 mm at most 4 details (under 27 mm) or 5; the ones laid last go first. The ground, cracks and texture stay |
