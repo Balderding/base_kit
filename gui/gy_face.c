@@ -5,7 +5,10 @@
    click on the GDI+ window, so undo, the log and the saved settings work the same. GUICy is guicy.h from your GUICy checkout (GUICY_DIR),
    read-only from here. The pixel look (L, T, F) is not in this face (the user, 2026-11-23: drop it).
    P0: the frame in the real window. P1: the side panel, its footer, the split. P2: the top line (what is happening, what
-   is under the mouse), the strip (views, Parts, our cores, the video card), Models and Help, the keys. */
+   is under the mouse), the strip (views, Parts, our cores, the video card), Models and Help, the keys. P3: the cards
+   (pictures, picked tick, what each one is, BUILT / new variant / not built, the COLOUR toggle), the bottom bar
+   (picked, Pick all, Clear, More choices, Details, Open folder, Build / Stop) and the Details pane. The live view comes
+   in P4: a building card shows its words and the time left. */
 #define GUICY_IMPLEMENTATION
 #include "guicy.h"
 static int gyOn;          /* gy_attach took the window */
@@ -216,6 +219,124 @@ static void gy_keys(void) {
     if (gy_key_pressed(VK_OEM_4)) app_char(hMain, '[');
     if (gy_key_pressed(VK_OEM_6)) app_char(hMain, ']');
 }
+/* ---- the cards ---- */
+/* a card's picture: GDI+ only decodes the PNG (Windows' own decoder) into premultiplied BGRA at the size it is shown;
+   GUICy draws it. Kept per card and slot (0 the main picture, 1 the small 2D drawing in a built card's corner) and made
+   again only when the picture or its size changes. */
+typedef struct { const void *src; int id, w, h; } GyPic;
+static GyPic gyPic[MAXC][2];
+static int gy_pic_id(int i, int slot, GpImage *im, int pw, int ph) {
+    GyPic *p = &gyPic[i][slot]; GpBitmap *bm = NULL; GpGraphics *g = NULL; BitmapData bd; GpRect rc = { 0, 0, pw, ph }; int id = 0;
+    if (!im || pw < 2 || ph < 2) return 0;
+    if (p->src == im && p->w == pw && p->h == ph && p->id) return p->id;
+    if (GdipCreateBitmapFromScan0(pw, ph, 0, PixelFormat32bppPARGB, NULL, &bm) != Ok) return 0;
+    if (GdipGetImageGraphicsContext((GpImage *)bm, &g) == Ok) {
+        GdipSetInterpolationMode(g, InterpolationModeHighQualityBicubic); GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
+        GdipDrawImageRectI(g, im, 0, 0, pw, ph); GdipDeleteGraphics(g);
+        if (GdipBitmapLockBits(bm, &rc, ImageLockModeRead, PixelFormat32bppPARGB, &bd) == Ok) {
+            if (bd.Stride == pw * 4) { if (p->id) { if (gy_image_update(p->id, bd.Scan0, GY_FMT_BGRA_PM) && p->w == pw && p->h == ph) id = p->id; else { gy_image_free(p->id); p->id = 0; } } if (!id) id = gy_image_make(pw, ph, bd.Scan0, GY_FMT_BGRA_PM); }
+            GdipBitmapUnlockBits(bm, &bd);
+        }
+    }
+    GdipDisposeImage((GpImage *)bm);
+    p->src = im; p->w = pw; p->h = ph; p->id = id; return id;
+}
+static void gy_pic(int i, int slot, GpImage *im, gy_rect r) {          /* the picture fitted into r, its own shape kept */
+    UINT iw = 0, ih = 0; float sc = gy_scale(), fw, fh, k; gy_rect d;
+    if (!im || GdipGetImageWidth(im, &iw) != Ok || GdipGetImageHeight(im, &ih) != Ok || !iw || !ih) return;
+    k = fminf(r.w / iw, r.h / ih); fw = iw * k; fh = ih * k;
+    d = (gy_rect){ r.x + (r.w - fw) / 2, r.y + (r.h - fh) / 2, fw, fh };
+    { int id = gy_pic_id(i, slot, im, (int)(fw * sc + 0.5f), (int)(fh * sc + 0.5f)); if (id) gy_canvas_image(id, d, 0); }
+}
+static void gy_canvas_cut(float x, float y, float w, const WCHAR *ws, gy_color c) {          /* one line of text, cut with "..." to w */
+    char s[300]; int n;
+    gy_utf8(ws, s, sizeof s); n = (int)strlen(s);
+    if (gy_text_width(s) > w) { while (n > 0 && gy_text_width(s) > w - gy_text_width("...")) { do n--; while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80); s[n] = 0; } strcat(s, "..."); }
+    gy_canvas_text((int)x, (int)y, s, c);
+}
+static void gy_pill(float x, float y, const char *s, gy_color bg, gy_color ink) {          /* a status label: a filled rounded box */
+    float w = gy_text_width(s) + 14, h = gy_line_height() + 2;
+    gy_canvas_box((gy_rect){ x, y, w, h }, bg, 0, h / 2, 0); gy_canvas_text((int)(x + 7), (int)(y + 1), s, ink);
+}
+static void gy_card(int i) {
+    Cell *c = &cells[i]; const gy_theme *T = gy_theme_get(); gy_rect r; float pad = 10, lh = gy_line_height(), ih; char b[160];
+    gy_color gold = T->warn, ink = GY_RGB(20, 18, 10);
+    gy_spacer(); r = gy_last_rect(); ih = r.h - 2 * pad - 2 * lh - 10;
+    if (gy_clicked(0) && c->state != ST_PENDING) act(H_CARD, i);
+    gy_hint(H_CARD, i);
+    if (c->state == ST_PENDING) {          /* a grey card while its picture is drawn */
+        gy_canvas_box(r, T->card, T->border, 10, 1);
+        gy_canvas_ellipse(r.x + r.w / 2, r.y + pad + ih / 2, fminf(r.w - 2 * pad, ih) / 2, fminf(r.w - 2 * pad, ih) / 2, T->button, 0, 0, 0);
+        gy_canvas_text((int)(r.x + pad), (int)(r.y + pad + ih + 6), "drawing ...", T->text_dim);
+        return;
+    }
+    gy_canvas_box(r, gy_hovered() && !busy ? T->button_down : T->card, c->picked ? T->accent : T->border, 10, c->picked ? 3 : 1);
+    {   gy_rect pr = { r.x + pad, r.y + pad, r.w - 2 * pad, ih };
+        if ((c->state == ST_OK || c->state == ST_VARIANT) && c->img3) {          /* built: the 3D picture, the 2D drawing small in the corner */
+            gy_pic(i, 0, c->col && c->img3c ? c->img3c : c->img3, pr);
+            if (c->img) { float d = fminf(pr.w, pr.h) * 0.36f; gy_canvas_box((gy_rect){ pr.x - 1, pr.y - 1, d + 2, d + 2 }, T->card, T->border, d / 2, 1); gy_pic(i, 1, c->img, (gy_rect){ pr.x, pr.y, d, d }); }
+        } else if (c->img) gy_pic(i, 0, c->img, pr);
+        if (c->state == ST_BUILDING) {          /* dimmed while it builds (the live view: P4) */
+            gy_canvas_box(pr, 0xA0101216u, 0, fminf(pr.w, pr.h) / 2, 0);
+            if (c->lv && c->lv->have) { WCHAR tl[64]; live_left(c->lv, now_unix(), tl, 64); gy_canvas_cut(pr.x + 6, pr.y + pr.h - lh - 4, pr.w - 12, tl, T->text); }
+        }
+    }
+    if (c->picked) {          /* the tick: green disc, dark tick (not colour alone: the outline is thicker too) */
+        float cx = r.x + r.w - 22, cy = r.y + 22, rr = 12; float tk[] = { cx - rr * 0.45f, cy, cx - rr * 0.1f, cy + rr * 0.38f, cx + rr * 0.5f, cy - rr * 0.35f };
+        gy_canvas_ellipse(cx, cy, rr, rr, T->accent, 0, 0, 0);
+        gy_canvas_line(tk[0], tk[1], tk[2], tk[3], 2.6f, T->accent_text); gy_canvas_line(tk[2], tk[3], tk[4], tk[5], 2.6f, T->accent_text);
+    }
+    {   float cy = r.y + pad + ih + 6, sy = cy + lh + 2; WCHAR cap[120];
+        if (sizeMulti && c->size[0]) swprintf(cap, 120, L"%hs mm  %ls", c->size, c->theme); else wcscpy(cap, c->theme);
+        gy_canvas_cut(r.x + pad, cy, r.w - 2 * pad, cap, T->text);
+        switch (c->state) {
+        case ST_BUILDING: { WCHAR st[120]; if (c->lv && c->lv->have) live_text(c->lv, st, 120); else wcscpy(st, L"building ..."); gy_canvas_cut(r.x + pad, sy, r.w - 2 * pad, st, T->accent); break; }
+        case ST_OK: snprintf(b, sizeof b, c->retry == 2 ? "MENDED  %.0f s" : "BUILT  %.0f s", c->secs); gy_pill(r.x + pad, sy, b, T->accent, T->accent_text); break;
+        case ST_VARIANT: gy_pill(r.x + pad, sy, "new variant", gold, ink); break;
+        case ST_FAIL: gy_pill(r.x + pad, sy, "not built", gold, ink); if (c->why[0]) gy_canvas_cut(r.x + pad + gy_text_width("not built") + 22, sy + 1, r.w - 2 * pad - gy_text_width("not built") - 22, c->why, gold); break;
+        default: snprintf(b, sizeof b, "detail %d of 4", c->tier); gy_canvas_text((int)(r.x + pad), (int)sy, b, T->text_dim);
+        }
+    }
+}
+static void gy_cards(float h) {          /* the grid of cards, scrolled; COLOUR toggles under it for built cards with a colour view */
+    gy_rect a = gy_avail(); float cw = 230, chh = 250; int cols = (int)((a.w - 16) / (cw + 8)), i, row;
+    if (cols < 1) cols = 1;
+    cw = (a.w - 16) / cols - 8; chh = cw * 0.82f + 2 * gy_line_height() + 30;
+    gy_scroll_begin("cards", (int)h);
+    if (!ncell) gy_text_col(gy_theme_get()->text_dim, "Choose a style and a size on the left, then Show choices.");
+    for (row = 0; row * cols < ncell; row++) {
+        gy_row_h((int)chh); gy_cols(cols);
+        for (i = row * cols; i < ncell && i < (row + 1) * cols; i++) { gy_id_push(i + 5000); gy_card(i); gy_id_pop(); }
+        for (; i < (row + 1) * cols; i++) gy_spacer();
+        gy_row_h(0);
+        {   int any = 0; for (i = row * cols; i < ncell && i < (row + 1) * cols; i++) any |= (cells[i].state == ST_OK || cells[i].state == ST_VARIANT) && cells[i].img3c;
+            if (any) { gy_cols(cols); for (i = row * cols; i < (row + 1) * cols; i++) { if (i < ncell && (cells[i].state == ST_OK || cells[i].state == ST_VARIANT) && cells[i].img3c) { gy_id_push(i + 6000); if (gy_chip("COLOUR", cells[i].col)) act(H_COL, i); gy_hint(H_COL, i); gy_id_pop(); } else gy_spacer(); } gy_row(0, NULL); } }
+    }
+    gy_scroll_end();
+}
+static void gy_bottom(void) {          /* what to do with the picks */
+    char b[80]; int np = npicked();
+    gy_row(7, (float[]){ 110, 100, 90, 130, 0, 120, 220 });
+    if (busy == 2) gy_text_col(gy_theme_get()->accent, "%d to go", wanted - doneN); else gy_text_col(np ? gy_theme_get()->accent : gy_theme_get()->text_dim, np == 1 ? "1 picked" : "%d picked", np);
+    if (busy || !ncell) gy_disable_begin(); if (gy_button("Pick all")) act(H_ALL, 0); gy_hint(H_ALL, 0); if (busy || !ncell) gy_disable_end();
+    if (busy || !np) gy_disable_begin(); if (gy_button("Clear##picks")) act(H_CLEAR, 0); gy_hint(H_CLEAR, 0); if (busy || !np) gy_disable_end();
+    if (busy || !ncell) gy_disable_begin(); if (gy_button("More choices")) act(H_MORE, 0); gy_hint(H_MORE, 0); if (busy || !ncell) gy_disable_end();
+    if (gy_button(showDetails ? "Hide details##det" : "Details##det")) act(H_DETAILS, 0); gy_hint(H_DETAILS, 0);
+    if (gy_button("Open folder")) act(H_OPEN, 0); gy_hint(H_OPEN, 0);
+    if (busy) { if (gy_button("Stop##go")) act(H_STOP, 0); gy_hint(H_STOP, 0); }
+    else {
+        if (np == 1) snprintf(b, sizeof b, "Build 1 base##go"); else if (np) snprintf(b, sizeof b, "Build %d bases##go", np); else snprintf(b, sizeof b, "Build the picked bases##go");
+        if (!np) gy_disable_begin(); if (gy_button_accent(b)) act(H_GO, 0); gy_hint(H_GO, 0); if (!np) gy_disable_end();
+    }
+    gy_row(0, NULL);
+}
+static void gy_details(void) {          /* what the kit itself says, newest at the bottom */
+    int first = 0, last = -1, k; char line[400];
+    gy_scroll_begin("details", 0);
+    gy_scroll_rows(nlog, &first, &last);
+    for (k = first; k <= last && k < nlog; k++) { gy_utf8(logv[k], line, sizeof line); gy_text_col(gy_theme_get()->text_dim, "%s", line); }
+    gy_scroll_end();
+}
 static void gy_ui(void) {
     static float foot = 0; gy_rect a, f0, f1;
     if (gySideW < 0) gySideW = (float)sideWant;
@@ -226,7 +347,15 @@ static void gy_ui(void) {
     { float need = f1.y + f1.h - f0.y + 4; if (need > 0 && (need > foot + 0.5f || need < foot - 0.5f)) { foot = need; gy_wake(); } }          /* the footer's real height: measured, so the rows and the footer fill the pane exactly */
     gy_pane();
     gy_top();
-    gy_text_col(gy_theme_get()->text_dim, "P2: the cards and Details come in P3.");
+    {   static float cardsH = -1; gy_rect r = gy_avail(); float bar = gy_line_height() + 28;
+        if (showDetails) {          /* the cards and the bottom bar over Details; the line between them is dragged (detailsh in the ini) */
+            if (cardsH < 0) cardsH = r.h - detWant;
+            gy_split("details", GY_V, &cardsH, r.h - DET_H0);
+            gy_cards((int)(gy_avail().h - bar)); gy_bottom();
+            gy_pane(); gy_details(); gy_split_end();
+            detWant = (int)(r.h - cardsH);          /* saved as detailsh, as before */
+        } else { gy_cards((int)(r.h - bar)); gy_bottom(); }
+    }
     gy_split_end();
     gy_help();
     gy_keys();
