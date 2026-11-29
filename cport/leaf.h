@@ -26,6 +26,8 @@ Geo *lf_fit_for_taper(const Geo *p, double d, int *err);
 void lf_set_csx(const double *csx, const double *csy);
 Geo *lf_stone(double cx, double cy, double r, PyRandom *rng, double aspect, int nv, int round_);
 int lf_hull(const double *xy, int n, double *out);         /* gg._hull: count of points written to out (2 * n doubles room) */
+extern int kit_natural_shapes;          /* settings natural_shapes (leaf.c) */
+Geo *lf_star_rough(double x, double y, double ro, double ri, int n, PyRandom *rng);
 Geo *lf_star(double cx, double cy, double ro, double ri, int n, double rot);        /* gg.star */
 /* gg.wiggle(a, b, rng, amp, n): n + 1 points into out (2 * (n + 1) doubles), returns the count */
 int lf_wiggle(double ax, double ay, double bx, double by, PyRandom *rng, double amp, int n, double *out);

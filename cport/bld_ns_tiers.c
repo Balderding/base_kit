@@ -352,7 +352,9 @@ static int t_bl_boil(Scene *s, PyRandom *rng, int lvl) {
     TIER_END(0);
 }
 static G *br_mk(void *c) { PyRandom *rng = ((R1 *)c)->rng; double x, y, r; lf_rp(rng, 1, 8, &x, &y); r = U_(rng, 2.6, 3.2); return PB(x, y, r, 24); }
+extern int kit_blight_look;          /* bld_ns_blight.c: the blight look has no rune circles and no rune tops */
 static int t_bl_runes(Scene *s, PyRandom *rng, int lvl) {
+    if (kit_blight_look) return 0;
     TIER_BEGIN
     R1 c = { rng }; Num z; Geo *g = find_(s, br_mk, &c, 0.3, &z); G *cc, *g2, *cr; double b[4], Rr, a0, ca; int n, i; GL *marks = gl_new(); GeoList *p1 = gls(), *p2 = gls(); GL *ps;
     if (!g) TIER_END(0);
@@ -389,7 +391,9 @@ static int t_bl_bones(Scene *s, PyRandom *rng, int lvl) {
 }
 /* pat_brune().f(cx, cy, g, rng) */
 static Geo *pat_brune(double cx, double cy, const Geo *g, PyRandom *rng, int *err) {
-    Geo *r = NULL; NsFrame fr; ns_enter(&fr);
+    Geo *r = NULL; NsFrame fr;
+    if (kit_blight_look) { *err = 0; return geo_new(shp_point_empty()); }          /* an empty top: nothing is cut */
+    ns_enter(&fr);
     if (setjmp(fr.jb)) { ns_leave(&fr); *err = 1; return NULL; }
     { double t = U_(rng, 0, 6.283); FF f = ff_(cx, cy, t); int64_t k = RB(rng, 8); r = geo_new(shp_clone(ns_bl_rune(&f, k, 1.7, 0.32))); }
     ns_leave(&fr); return r;

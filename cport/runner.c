@@ -20,6 +20,7 @@
 #include "meshglue.h"
 #include "features.h"
 #include "grain.h"
+#include "floorkit/fk.h"
 
 /* ================================================================ small strings */
 typedef struct { char *s; size_t n, cap; } Sb;
@@ -430,7 +431,7 @@ static DWORD WINAPI choice_worker(void *arg) {          /* one choices.py helper
     return 0;
 }
 static int job_choices(Args *a, const char *style) {
-    { extern void kinds_init(void); extern char kd_themes_note[600]; kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken (review P2-3) */
+    { extern void kinds_init(void); extern char kd_themes_note[600]; extern int kit_blight_look; { const char *be = getenv("KIT_BLIGHT_LOOK"); kit_blight_look = be && (!strcmp(be, "0") || !strcmp(be, "1")) ? be[0] == '1' : cfg_bool("blight_look", 0); } kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken (review P2-3) */
     const char *size = opt(a, "--size", "30"), *detail = opt(a, "--detail", "mix"), *count_s = opt(a, "--count", "20");
     const char *mini = opt(a, "--mini", ""), *sup = opt(a, "--supports", ""), *scale_s = opt(a, "--scale", ""), *seed_s = opt(a, "--seed", "");
     const char *jobs_s = opt(a, "--jobs", ""), *px_s = opt(a, "--px", "360"), *obj_s = opt(a, "--obj", "");
@@ -1136,6 +1137,60 @@ static void build_once(RunSet *rs, Bridge *br, int n, const char *variant, Built
         for (int g = 0; g < sc.ntc; g++) fprintf(kf, " tc %s np=%d\n", sc.tc[g].kind ? sc.tc[g].kind : "?", sc.tc[g].np); fclose(kf); } }
     diag_stage(&m, name, "mesh");
     mesh_merge(&m); diag_stage(&m, name, "merge");
+    int fk_on = cfg_bool("floor_detail", 0), fk_blight = 0;
+    if (!fk_on && !strcmp(rs->style, "blight")) {          /* the blight look: blight's ground is every other style's floor gone rotten, so it gets the
+                                                              floor kit's decayed real floors (rotten duckboards, sunken rails, rusted grates and lids,
+                                                              flooded ruts ...) and, in half of the open ground, its wet sludge, even with the floor kit off */
+        const char *e = getenv("KIT_BLIGHT_LOOK");
+        fk_blight = e && (!strcmp(e, "0") || !strcmp(e, "1")) ? e[0] == '1' : cfg_bool("blight_look", 0);
+    }
+    if (fk_on || fk_blight) {          /* the floor kit (cport\floorkit, rules in RULES.md): floor detail cut into, laid in or worn into the open
+                                                   ground: one main feature + supporting details from the style's 42-46; before the grain */
+        GrainOpt fo = { 0 }; unsigned char *fa = NULL, *fmk = have_sc ? grain_mask(&sc, &m, rs->style, &fo, &fa) : NULL;
+        if (fmk && nb > 2 && ln[2] >= 8 && !memcmp(bl[2], "BBS1", 4)) {          /* the shells (smooth details) are joined on AFTER the floor kit
+                                    and stand on the floor as it was: their footprints are no-go ground for it (it keeps its margin from them) */
+            const unsigned char *p = bl[2] + 8, *end = bl[2] + ln[2]; uint32_t ns; memcpy(&ns, bl[2] + 4, 4);
+            for (uint32_t k = 0; k < ns && p + 8 <= end; k++) {
+                uint32_t sv, st; memcpy(&sv, p, 4); memcpy(&st, p + 4, 4); p += 8;
+                if (p + 24 * (size_t)sv + 12 * (size_t)st > end) break;
+                const unsigned char *pv = p; p += 24 * (size_t)sv;
+                for (uint32_t t = 0; t < st; t++) {
+                    double P[3][2]; int ok = 1;
+                    for (int c = 0; c < 3; c++) { int32_t fi; memcpy(&fi, p + 12 * (size_t)t + 4 * c, 4); if (fi < 0 || (uint32_t)fi >= sv) { ok = 0; break; } memcpy(P[c], pv + 24 * (size_t)fi, 16); }
+                    if (!ok) continue;
+                    double ax = (P[0][0] - fo.mx0) / fo.mstep, ay = (P[0][1] - fo.my0) / fo.mstep, bx = (P[1][0] - fo.mx0) / fo.mstep, by = (P[1][1] - fo.my0) / fo.mstep, cx = (P[2][0] - fo.mx0) / fo.mstep, cy = (P[2][1] - fo.my0) / fo.mstep;
+                    int i0 = (int)floor(fmin(ax, fmin(bx, cx))), i1 = (int)ceil(fmax(ax, fmax(bx, cx))), j0 = (int)floor(fmin(ay, fmin(by, cy))), j1 = (int)ceil(fmax(ay, fmax(by, cy)));
+                    double den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+                    if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 > fo.mw - 1) i1 = fo.mw - 1; if (j1 > fo.mh - 1) j1 = fo.mh - 1;
+                    for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {          /* a cell is under the shell when its middle is inside, or the corner is in it */
+                        double x = i + 0.5, y = j + 0.5; int in = 0;
+                        if (fabs(den) > 1e-12) { double l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / den, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / den; in = l1 >= -0.01 && l2 >= -0.01 && l1 + l2 <= 1.01; }
+                        if (!in) in = ((int)floor(ax) == i && (int)floor(ay) == j) || ((int)floor(bx) == i && (int)floor(by) == j) || ((int)floor(cx) == i && (int)floor(cy) == j);
+                        if (in) fmk[(size_t)j * fo.mw + i] = GT_SMOOTH;
+                    }
+                }
+                p += 12 * (size_t)st;
+            }
+        }
+        FkMeshOpt ko = { 0 }; char fl[2048];
+        ko.mask = fmk; ko.mw = fo.mw; ko.mh = fo.mh; ko.mx0 = fo.mx0; ko.my0 = fo.my0; ko.mstep = fo.mstep; ko.smooth_code = GT_SMOOTH;
+        ko.margin = cfg_num("floor_detail_margin_mm", 0.6); ko.count = (int)cfg_num("floor_detail_count", 0); ko.strength = strength();
+        uint64_t fsd = 1469598103934665603ull, fss = 1469598103934665603ull;          /* FNV-1a: the base's own seed (run salt + name + attempt) and the set's (salt + style + size) */
+        for (const char *c = rs->salt ? rs->salt : ""; *c; c++) { fsd = (fsd ^ (unsigned char)*c) * 1099511628211ull; fss = (fss ^ (unsigned char)*c) * 1099511628211ull; }
+        for (const char *c = name; *c; c++) fsd = (fsd ^ (unsigned char)*c) * 1099511628211ull;
+        for (const char *c = variant ? variant : ""; *c; c++) fsd = (fsd ^ (unsigned char)*c) * 1099511628211ull;
+        for (const char *c = rs->style; *c; c++) fss = (fss ^ (unsigned char)*c) * 1099511628211ull;
+        for (const char *c = rs->size_tag; *c; c++) fss = (fss ^ (unsigned char)*c) * 1099511628211ull;
+        fk_ground_mix = fk_on ? cfg_num("floor_detail_mix", 0) : 0.5; if (fk_ground_mix > 1) fk_ground_mix = 1;          /* the share of the open floor that gets the floor kit's own
+                                    ground, in soft patches (1: all of it); 0 = its details only, the kit's grain textures the rest */
+        fk_skip_ground = !(fk_ground_mix > 0);
+        ko.base_number = n > 0 ? n : 0; ko.set_seed = fss;          /* every base number of a set: a different combination of floor details */
+        int t0 = m.nt, fb = fk_floor_mesh(&m.v, &m.nv, &m.f, &m.nt, rs->style, fsd, &ko, fl, sizeof fl);
+        free(fmk); free(fa);
+        const char *flg = getenv("BBB_FLOOR_LOG");
+        if (flg && *flg) { FILE *lf = fopen(flg, "a"); if (lf) { fprintf(lf, "%s: %d floor details, faces %d -> %d\n  %s\n", name, fb, t0, m.nt, fl); fclose(lf); } }
+        diag_stage(&m, name, "floor");
+    }
     ULONGLONG tg0 = GetTickCount64();
     if (cfg_bool("ground_grain", 1)) {          /* plan B step 2: fine grain on every flat top (grain.c), so no open ground is smooth */
         uint32_t sd = 2166136261u; for (const char *c = name; *c; c++) sd = (sd ^ (unsigned char)*c) * 16777619u;
@@ -1599,7 +1654,7 @@ static int job_build(Args *a, const char *style) {
             for (int i = 1; i <= cnt && i <= 1024; i++) nums[0][nn[0]++] = i;
         }
     }
-    { extern void kinds_init(void); extern char kd_themes_note[600]; kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken */
+    { extern void kinds_init(void); extern char kd_themes_note[600]; extern int kit_blight_look; { const char *be = getenv("KIT_BLIGHT_LOOK"); kit_blight_look = be && (!strcmp(be, "0") || !strcmp(be, "1")) ? be[0] == '1' : cfg_bool("blight_look", 0); } kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken */
     if (!ng) { ev("error", "s", "text", "nothing was picked (give --picks seed:n,... or --count N [--seed word])"); return 2; }
     char ts[32], dest[MAX_PATH * 3]; strftime_now(ts, sizeof ts, "%Y%m%d_%H%M%S");
     {   /* review P2-6 / N5 (2026-11-22): --folder picked_x puts this build in a batch's folder under out (several sizes:
