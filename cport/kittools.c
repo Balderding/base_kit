@@ -543,12 +543,23 @@ static int tool_gallery(void) {
     for (i = 0; i < 8; i++) for (k = 1; k <= 2; k++) {
         GShot *g = &G[ng++]; char seed[8], out[MAX_PATH * 3], cmd[MAX_PATH * 4]; KtBuf o = { 0 }; int q;
         memset(g, 0, sizeof *g); g->mm = SIZES[i];
-        if (!npool) { for (q = 0; q < 25; q++) pool[q] = q; npool = 25; for (q = npool - 1; q > 0; q--) { int j = (int)(rnd32() % (uint32_t)(q + 1)), t = pool[q]; pool[q] = pool[j]; pool[j] = t; } }
-        snprintf(g->st, sizeof g->st, "%s", GSTYLES[pool[--npool]]);
+        /* three fixed slots show 2.6's new looks every time (MCP, 2026-11-29): a blight base, a rail track at 100 mm
+           (track_by_size's 2 ft line), the ferrum pipe run kept whole (metal_whole); the rest random, never those styles */
+        const char *fst = NULL, *fth = NULL;
+        if (g->mm == 60 && k == 1) fst = "blight";
+        else if (g->mm == 100 && k == 1) { fst = "mine"; fth = "ore siding"; }
+        else if (g->mm == 130 && k == 1) { fst = "ferrum"; fth = "vent stack"; }
+        if (fst) snprintf(g->st, sizeof g->st, "%s", fst);
+        else for (;;) {
+            if (!npool) { for (q = 0; q < 25; q++) pool[q] = q; npool = 25; for (q = npool - 1; q > 0; q--) { int j = (int)(rnd32() % (uint32_t)(q + 1)), t = pool[q]; pool[q] = pool[j]; pool[j] = t; } }
+            snprintf(g->st, sizeof g->st, "%s", GSTYLES[pool[--npool]]);
+            if (strcmp(g->st, "blight") && strcmp(g->st, "mine") && strcmp(g->st, "ferrum")) break;
+        }
         seed[0] = 'g'; for (q = 1; q < 6; q++) seed[q] = "abcdefghjkmnpqrstuvwxyz23456789"[rnd32() % 31]; seed[6] = 0;
         snprintf(out, sizeof out, "%s\\%d_%d_%s", work, g->mm, k, g->st); mkdirs(out);
         { wchar_t *w = wide(out); SetEnvironmentVariableW(L"BBB_OUT_ROOT", w); free(w); }
-        snprintf(cmd, sizeof cmd, "\"%s\" --job build %s --size %d --picks %s:1", exe, g->st, g->mm, seed);
+        if (fth) snprintf(cmd, sizeof cmd, "\"%s\" --job build %s --size %d --picks %s:1 --theme \"%s\"", exe, g->st, g->mm, seed, fth);
+        else snprintf(cmd, sizeof cmd, "\"%s\" --job build %s --size %d --picks %s:1", exe, g->st, g->mm, seed);
         run_cap(cmd, KT_KIT, 1, &o);
         g->ok = o.s && strstr(o.s, "\"ok\": 1") && find_pic(out, g->pic, sizeof g->pic);
         free(o.s);
