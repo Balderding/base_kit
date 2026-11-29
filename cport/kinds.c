@@ -679,6 +679,33 @@ void kinds_install_details(void) { col_list("details_install_col"); }
 void kinds_install_scenes(void) { col_list("scenes_install_col"); }
 void kinds_install_style_details(void) { col_list("sd_install_col"); }
 
+/* the blight look (2026-11-29, the user: blight is "a decrepit wet muddle rusty destroyed fetid pustulent swampy version
+   of every other style", with no rune circles; setting "blight_look", env KIT_BLIGHT_LOOK, bld_ns_blight.c):
+   the "rune circle" theme becomes a sunken wreck in the sludge, the style's words and its colours go wet and rusty */
+extern int kit_blight_look;
+static void blight_look_patch(KVal *nw) {
+    int i, j;
+    if (!kit_blight_look) return;
+    for (i = 0; i < nw->n; i++) {
+        KVal *m = nw->v[i], *th; const char *nm = kv_s(m, "NAME");
+        if (!nm || strcmp(nm, "blight")) continue;
+        kv_set(m, "SAYS", kv_str("every other world gone rotten: its floors rusted, sunk, flooded and burst in wet sludge, with boils and "
+                                 "blisters, twisted thorns of rock, heaps of bones and fetid pools"));
+        kv_set(m, "GROUND", kv_str("#4e4838"));
+        th = kv_get(m, "THEMES");
+        for (j = 0; th && j < th->n; j++) {
+            const char *s = kv_s(th->v[j], "subject");
+            if (s && !strcmp(s, "blight_runes")) {
+                KVal *t = kv_parse_json("{\"theme\":\"sunken wreck\",\"subject\":\"vehicle\",\"path\":\"stones:to\",\"props\":\"at:oildrum*2 at:puddle*2 "
+                                        "at:rubble*2 front:skull far:crack*2\",\"also\":\"\",\"clutter\":{\"debris\":2.2,\"growth\":1.8,\"marks\":1.6},\"ban\":[\"crate\"]}");
+                if (t) { kv_free(th->v[j]); th->v[j] = t; }
+            }
+        }
+    }
+    /* wet, rusty colours for blight's own materials (the pictures; the shapes do not change) */
+    kmap_set(&KD.col, "blightrock", "#5c4f40"); kmap_set(&KD.col, "fleshrock", "#7d5a46"); kmap_set(&KD.col, "blister", "#a8885a"); kmap_set(&KD.col, "thorn", "#2f2a22");
+}
+
 void kinds_init(void) {
     static int done; KVal *x, *nw; int i, j;
     if (done) return;
@@ -698,6 +725,7 @@ void kinds_init(void) {
     {          /* newstyles.hook_gg3: the colours of every new style (the first one to name a material wins) */
         /* (gg.COL / CUTC came in above as the whole import leaves them, these colours among them: setdefault keeps them) */
         for (i = 0; i < nw->n; i++) { KVal *c = kv_get(nw->v[i], "COLOURS"); for (j = 0; j < c->n; j++) kmap_setdefault(&KD.col, c->v[j]->v[0]->s, c->v[j]->v[1]->s); }
+        blight_look_patch(nw);          /* only with the blight look on */
         /* ... and m.tables(ns) in file order: style_blight._register (scenes not loaded: CUTC only), style_obelis._register() */
         for (i = 0; i < nw->n; i++) {
             const char *nm = kv_s(nw->v[i], "NAME");

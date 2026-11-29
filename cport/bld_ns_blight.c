@@ -273,14 +273,24 @@ static int bl_make(const FtCall *call, FtBuildFn *fn, void **ctx, BlBody body, c
 static int f_thorn_cluster(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, thorn_cluster, "thorn", NULL, 1, 3, 6, 0, 1, 0); }
 static int f_bone_heap(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, bone_heap, "bone", NULL, 0, 0, 0, 0, 1, 0); }
 static int f_boiling_pool(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, boiling_pool, "ichor", "blister", 0, 0, 0, 0, 1, 0); }
-static int f_rune_ring(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, rune_ring, "runecut", "rift", 1, 3.0, 3.8, 0, 1, 0); }
+/* the blight look (setting "blight_look", env KIT_BLIGHT_LOOK; set by pipeline.c / runner.c before anything is built or
+   registered): no rune circles. A rune ring is built as a fetid pool instead (boiling_pool, ichor in blistered rim), the
+   rune, eye and ritual details are not registered, and the rune tier and rune tops do nothing (bld_ns_tiers.c) */
+int kit_blight_look = 0;
+static int bl_ring_pool(FtBuildFn *fn, void **ctx, int lm, double kmul) {
+    BlFn *b = (BlFn *)calloc(1, sizeof *b);
+    b->body = boiling_pool; b->lm = lm; b->kmul = kmul; b->kpow = 0; b->c.kind = so_intern("ichor"); b->c.k2 = so_intern("blister");
+    bld_keep(b, free); *fn = bl_call; *ctx = b;
+    return 0;
+}
+static int f_rune_ring(const FtCall *c, FtBuildFn *fn, void **x) { if (kit_blight_look) return bl_ring_pool(fn, x, 0, 1); return bl_make(c, fn, x, rune_ring, "runecut", "rift", 1, 3.0, 3.8, 0, 1, 0); }
 static int f_torn_rift(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, torn_rift, "rift", "blightrock", 1, 7.0, 9.5, 0, 1, 0); }
 static int f_flesh_rock(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, flesh_rock, "fleshrock", "blister", 0, 0, 0, 0, 1, 0); }
 /* L_thorns(kind): b_thorn_cluster(kind, (6, 9))(..., 1.8 * max(1.0, k ** 0.6)); L_rift: b_torn_rift(kind, lip, (13.0, 17.0))(..., k);
    L_rune_ring: b_rune_ring(kind, crack, (5.5, 7.0))(..., k); L_boil: b_boiling_pool(water, rim)(..., 1.7 * k); L_bones: b_bone_heap(kind)(..., 1.6 * k) */
 static int f_L_thorns(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, thorn_cluster, "thorn", NULL, 1, 6, 9, 1, 1.8, 0.6); }
 static int f_L_rift(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, torn_rift, "rift", "blightrock", 1, 13.0, 17.0, 1, 1, 0); }
-static int f_L_rune_ring(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, rune_ring, "runecut", "rift", 1, 5.5, 7.0, 1, 1, 0); }
+static int f_L_rune_ring(const FtCall *c, FtBuildFn *fn, void **x) { if (kit_blight_look) return bl_ring_pool(fn, x, 1, 1.7); return bl_make(c, fn, x, rune_ring, "runecut", "rift", 1, 5.5, 7.0, 1, 1, 0); }
 static int f_L_boil(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, boiling_pool, "ichor", "blister", 0, 0, 0, 1, 1.7, 0); }
 static int f_L_bones(const FtCall *c, FtBuildFn *fn, void **x) { return bl_make(c, fn, x, bone_heap, "bone", NULL, 0, 0, 0, 1, 1.6, 0); }
 
@@ -677,10 +687,12 @@ void ns_reg_blight(void) {
     ns_sd_reg(&D_sd_twisted_spike, 10.5, 0); ns_sd_reg(&D_sd_thorn_ring, 10.5, 0); ns_sd_reg(&D_sd_leaning_thorns, 10.5, 0); ns_sd_reg(&D_sd_thorn_shards, 10.5, 0);
     ns_sd_reg(&D_sd_impaled_skull, 10.5, 0); ns_sd_reg(&D_sd_bone_pile, 10.5, 0); ns_sd_reg(&D_sd_skull_heap, 10.5, 0); ns_sd_reg(&D_sd_ribcage, 10.5, 0);
     ns_sd_reg(&D_sd_horned_skull, 10.5, 0); ns_sd_reg(&D_sd_bubbling_pool, 10.5, 1); ns_sd_reg(&D_sd_ichor_seep, 10.5, 1); ns_sd_reg(&D_sd_blisters, 10.5, 0);
-    ns_sd_reg(&D_sd_rune_stone, 10.5, 0); ns_sd_reg(&D_sd_cracked_rune_ring, 10.5, 1); ns_sd_reg(&D_sd_rune_slab, 10.5, 0); ns_sd_reg(&D_sd_blood_stone, 10.5, 0);
+#define RUNE_REG(d, g) if (!kit_blight_look) ns_sd_reg(&d, 10.5, g);          /* the blight look: no rune, eye or ritual details */
+    RUNE_REG(D_sd_rune_stone, 0) RUNE_REG(D_sd_cracked_rune_ring, 1) RUNE_REG(D_sd_rune_slab, 0) RUNE_REG(D_sd_blood_stone, 0)
     ns_sd_reg(&D_sd_rift_tear, 10.5, 1); ns_sd_reg(&D_sd_rift_mouth, 10.5, 1); ns_sd_reg(&D_sd_flesh_lump, 10.5, 0); ns_sd_reg(&D_sd_veined_rock, 10.5, 0);
-    ns_sd_reg(&D_sd_eye_stone, 10.5, 0); ns_sd_reg(&D_sd_tendril_hole, 10.5, 1); ns_sd_reg(&D_sd_ritual_candles, 10.5, 0); ns_sd_reg(&D_sd_offering_bowl, 10.5, 0);
-    ns_sd_reg(&D_sd_ritual_knife, 10.5, 0);
+    RUNE_REG(D_sd_eye_stone, 0) ns_sd_reg(&D_sd_tendril_hole, 10.5, 1); RUNE_REG(D_sd_ritual_candles, 0) RUNE_REG(D_sd_offering_bowl, 0)
+    RUNE_REG(D_sd_ritual_knife, 0)
+#undef RUNE_REG
 }
 /* style_blight.rune, for bld_ns_tiers.c (f_runes, pat_brune) */
 G *ns_bl_rune(const FF *f2, int64_t k, double s, double w) { return rune(f2, k, s, w); }

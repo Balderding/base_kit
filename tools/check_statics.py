@@ -4,7 +4,9 @@ variable that is neither const nor _Thread_local in those files; a name not on t
 and explained) fails the check. tools/make_release.py runs it before it makes a release zip. Exit 1 on a new one."""
 import re, sys, os
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ["runner.c", "grain.c", "mfjoin.c", "audit.c", "shot.c", "plate3mf.c", "draw2d.c", "pyx.c", "pyexact.c", "pyrandom.c"]
+FILES = ["runner.c", "grain.c", "mfjoin.c", "audit.c", "shot.c", "plate3mf.c", "draw2d.c", "pyx.c", "pyexact.c", "pyrandom.c",
+         "floorkit/fk_core.c", "floorkit/fk_patterns.c", "floorkit/fk_gen.c", "floorkit/fk_tables.c", "floorkit/fk_build.c", "floorkit/fk_edges.c", "floorkit/fk_check.c", "floorkit/fk_mesh.c", "floorkit/fk_ground.c",
+         "floorkit/fk_sig_a.c", "floorkit/fk_sig_b.c", "floorkit/fk_sig_c.c", "floorkit/fk_sig_d.c", "floorkit/fk_sig_e.c", "floorkit/fk_sig_f.c", "floorkit/fk_sig_g.c", "floorkit/fk_sig_h.c"]
 ALLOWED = {          # name: why it is safe with the runner's worker threads
     "on": "runner.c RUNNER_DEBUG flag, read once", "KIT": "the kit folder, set before the workers start", "CFG": "settings.json, read before the workers start",
     "CFG_DEF": "settings defaults, never written", "done": "runner.c: once-only init flag, before the workers start",

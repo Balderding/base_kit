@@ -292,6 +292,26 @@ double lf_aim(PyRandom *rng, double x, double y, double span) {
 
 /* ======================= details.py shapes ======================= */
 
+/* settings "natural_shapes" (default false until the user has seen the sheet; pipeline.c sets it before the workers start): the "star" outline the style
+   details use for tufts (shrub, grass, heather, reeds), sunk cracks, scorches and lava comes out uneven, as nothing in
+   nature is a regular star: every arm its own length (0.4-1 of the outer radius) and angle, every valley its own depth.
+   false: the regular star of the Python kit, exactly as before. */
+int kit_natural_shapes = 0;
+Geo *lf_star_rough(double x, double y, double ro, double ri, int n, PyRandom *rng) {
+    if (n < 3) n = 3;
+    if (n > 24) n = 24;
+    double xy[2 * 48 + 2], a0 = py_uniform(rng, 0, 2 * PI), step = 2 * PI / n; int k = 0;
+    for (int i = 0; i < n; i++) {
+        double at = a0 + step * (i + py_uniform(rng, -0.3, 0.3)), rt = ro * py_uniform(rng, 0.4, 1.0);
+        double av = a0 + step * (i + 0.5 + py_uniform(rng, -0.15, 0.15)), rv = ri * py_uniform(rng, 0.6, 1.25);
+        if (rv > rt * 0.85) rv = rt * 0.85;
+        xy[k++] = x + rt * cos(at); xy[k++] = y + rt * sin(at);
+        xy[k++] = x + rv * cos(av); xy[k++] = y + rv * sin(av);
+    }
+    xy[k++] = xy[0]; xy[k++] = xy[1];
+    return geo_new(shp_polygon(xy, k / 2));
+}
+
 static const char *TAGS[SH_COUNT] = { "rock", "round", "disc", "ell", "rect", "caps", "bone", "star", "crescent", "hex", "tri", "cross", "ring", "blob", "wig" };
 const char *lf_shape_tag(int kind) { return kind >= 0 && kind < SH_COUNT ? TAGS[kind] : ""; }
 LfShape lf_sh(int kind, double a0, double a1, double a2, double a3, double a4) { LfShape s; s.kind = kind; s.a[0] = a0; s.a[1] = a1; s.a[2] = a2; s.a[3] = a3; s.a[4] = a4; return s; }
@@ -334,6 +354,7 @@ Geo *lf_shape(const LfShape *sh, double x, double y, PyRandom *rng) {
     }
     case SH_STAR: {
         double ro = py_uniform(rng, A[0], A[1]), ri = ro * py_uniform(rng, .45, .6); int n = (int)py_randint(rng, (int64_t)A[2], (int64_t)A[3]);
+        if (kit_natural_shapes) return lf_star_rough(x, y, ro, ri, n, rng);
         return lf_star(x, y, ro, ri, n, py_uniform(rng, 0, 1));
     }
     case SH_CRESCENT: {
