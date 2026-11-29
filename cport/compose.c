@@ -1360,8 +1360,15 @@ static Geo *P_trail(Sc *sc, Geo *line, PyRandom *rng) {
    600 mm track on 20 lb/yd rail (ASCE 20 / BS 20M: 66.7 mm high, foot 56-67, head 31-34), sleepers 1.2 x 0.15 m every 0.64 m.
    Sleepers about 2 x gauge long, half in the ballast. Rails at least the 0.88 mm that prints. */
 typedef struct { double sp, sw, sl, sh, ro, rw, rh, hw, rmin; } Trk;          /* rmin: the tightest curve, m (a mine line about 6 m, a 600 mm line about 10 m) */
+/* settings "track_by_size" (default false until the user has seen the sheet; pipeline.c sets it): bigger bases get the bigger
+   real track a place that size would have, still at true size. The 18 in tub track stays at the face (bases under 80 mm);
+   from 80 mm a mine gets the 600 mm (2 ft) line; from 130 mm every style gets a 3 ft (914 mm) main haulage line on 30 lb/yd
+   rail (ASCE 30: 79 mm high, head 42 mm), sleepers 1.83 x 0.15 m every 0.6 m, curves no tighter than about 15 m. */
+int kit_track_by_size = 0;
 static Trk trk_of(const Sc *sc) {
     Trk t; int mine = sc->style && !strcmp(sc->style, "mine");
+    if (kit_track_by_size && SC.base_mm >= 130) { t.sp = 10.7; t.sw = 2.7; t.sl = 32.7; t.sh = 1.0; t.ro = 8.5; t.rw = 1.2; t.rh = 1.4; t.hw = 16.9; t.rmin = 15.0; return t; }          /* gauge 16.3 mm */
+    if (kit_track_by_size && SC.base_mm >= 80) mine = 0;          /* the 600 mm line below */
     if (mine) { t.sp = 10.7; t.sw = 2.0; t.sl = 16.1; t.sh = 0.8; t.ro = 4.3; t.rw = 0.9; t.rh = 0.9; t.hw = 8.6; t.rmin = 6.0; }          /* gauge 8.2 mm between the rails */
     else { t.sp = 11.5; t.sw = 2.7; t.sl = 21.4; t.sh = 1.0; t.ro = 5.4; t.rw = 1.1; t.rh = 1.2; t.hw = 11.0; t.rmin = 10.0; }          /* gauge 10.7 mm */
     return t;
