@@ -39,6 +39,27 @@ version is always the one marked **Latest** on the [Releases page](https://githu
 download `bbb_kit_<version>.zip` there and unzip it anywhere. If the number in your `VERSION` file is lower than
 the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes the zip.)
 
+## What is new in 2.6: metal kept whole, a rotten blight, natural shapes, floor detail, C only
+
+- **Metal is never cut in half.** A rail, a pipe or a girder walk on the top of a base stays one whole piece: a big
+  piece in its way is cut back round it (by the whole track width where it stands high over a rail, like a doorway),
+  a small loose one is taken away. Before, wood lying over a rail could cut the rail in two (`metal_whole`).
+- **Track by size.** Bigger bases get the bigger real track a place that size would have: the 18 in tub track under
+  80 mm, a 2 ft line from 80 mm, a 3 ft main line on heavier rail from 130 mm (`track_by_size`).
+- **Natural shapes.** Splashes, cracks and burst marks have rough, uneven outlines: no more regular stars that look
+  punched into the ground (`natural_shapes`).
+- **Blight is every other world gone rotten.** Wet, rusty colours; decayed real floors (rotten duckboards, sunken
+  rails and cobbles, rusted grates and lids, burst pipes, flooded ruts) in wet sludge with boils and blisters; no
+  rune circles, rune stones, eyes or ritual pieces (`blight_look`).
+- **Floor detail, off unless you turn it on.** Detail cut into, laid in or worn into the open ground: one main
+  feature (a path, plaza, pool, trench or big inlay) and supporting details round it, from each style's own set
+  (`floor_detail`, with `floor_detail_mix` for how much of the floor also gets its ground: 0 by default, details
+  only). The floor-detail module (`cport\floorkit`) came from the author's own earlier work and is under this kit's
+  licence.
+- **C only.** The old Python kit and its tools are no longer in the repository. Everything is in `bbb_kit.exe`: the
+  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan`).
+- The four new looks are on by default; each has its setting (see [Settings](#6-settings-settingsjson)) to turn it off.
+
 ## What is new in 2.5: no more freezes or crashes while building, faster layouts
 
 ![Sixteen bases built by 2.5, two of every size from 30 to 160 mm](examples/sheet_2.5.0.png)
@@ -682,12 +703,12 @@ Everything is optional.
 | `floor_detail_mix` | 0 | With `floor_detail` on: how much of the open floor also gets the floor kit's own ground (worn rock, packed earth, flagstones, cobbles, deck plates ... by style), in soft patches. 0 = only the floor details, the kit's grain on the rest (cheapest: about a third more triangles); 0.25 to 0.5 = a good mix; 1 = all of it (about 2.5 times the triangles, the grain mostly gone) |
 | `floor_detail_count` | 0 | Floor details per base: 0 = by size (25 mm: a main feature + 1; 30-70 mm: + 1-2; 70-110 mm: + 2-3; bigger: + 3-4) |
 | `floor_detail_margin_mm` | 0.6 | How far floor detail keeps from walls, object feet, water and the rim |
-| `natural_shapes` | false | Rough, uneven outlines where the kit drew regular stars (splashes, cracks, burst marks): nothing looks cut out with a star punch. False: the old regular stars |
-| `blight_look` | false | Blight as every other world gone rotten: wet, rusty colours; the floor kit's decayed real floors (rotten duckboards, sunken rails and cobbles, rusted grates and lids, burst pipes, flooded ruts) and its wet sludge in half the open ground, even with `floor_detail` off; no rune circles, rune stones, eyes or ritual pieces (a rune ring becomes a fetid pool, the "rune circle" theme a sunken wreck). False: blight as before |
+| `natural_shapes` | true | Rough, uneven outlines where the kit drew regular stars (splashes, cracks, burst marks): nothing looks cut out with a star punch. False: the old regular stars |
+| `blight_look` | true | Blight as every other world gone rotten: wet, rusty colours; the floor kit's decayed real floors (rotten duckboards, sunken rails and cobbles, rusted grates and lids, burst pipes, flooded ruts) and its wet sludge in half the open ground, even with `floor_detail` off; no rune circles, rune stones, eyes or ritual pieces (a rune ring becomes a fetid pool, the "rune circle" theme a sunken wreck). False: blight as before |
 | `ground_grain` | true | Grain on the open ground and ground-like patches (mud, earth, sand ...), times the style strength. Water stays smooth, and objects keep their own tops (`grain_by_ground`: false grains every flat top) |
 | `organic_rocks` | true | Rocks shaped as real stone: rounded, chipped, layered or split, with chips and pits; about half lean |
-| `track_by_size` | false | Bigger bases get the bigger real track a place that size would have, still at true size: the 18 in tub track under 80 mm, a 2 ft line from 80 mm (mine), a 3 ft main line on heavier rail from 130 mm (every style). False: the same track on every size, as before |
-| `metal_whole` | false | A narrow piece of metal on the top (a rail, a pipe, a girder walk) is never cut in half by something else: a big piece in its way is cut back round it (by the whole track width where it stands high over a rail, like a doorway), a small loose one is taken away. False: the metal is cut round the other pieces, as before |
+| `track_by_size` | true | Bigger bases get the bigger real track a place that size would have, still at true size: the 18 in tub track under 80 mm, a 2 ft line from 80 mm (mine), a 3 ft main line on heavier rail from 130 mm (every style). False: the same track on every size, as before |
+| `metal_whole` | true | A narrow piece of metal on the top (a rail, a pipe, a girder walk) is never cut in half by something else: a big piece in its way is cut back round it (by the whole track width where it stands high over a rail, like a doorway), a small loose one is taken away. False: the metal is cut round the other pieces, as before |
 | `side_picture` | true | A level side view of each picked base (`_side.png` beside its STL): the real edge and how tall things stand |
 | `file_name` | `{style}_{size}mm_{theme}_{seed}_{n}` | The picked files' names. Also `{date}`. Only letters, digits, - and _ are kept. `--name` wins |
 | `supports_join` | true | With supports on, the objects are joined into the base as one solid (Manifold), pieces in the air left out. false = each object its own shell. The window's Join switch wins |

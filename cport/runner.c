@@ -431,7 +431,7 @@ static DWORD WINAPI choice_worker(void *arg) {          /* one choices.py helper
     return 0;
 }
 static int job_choices(Args *a, const char *style) {
-    { extern void kinds_init(void); extern char kd_themes_note[600]; extern int kit_blight_look; { const char *be = getenv("KIT_BLIGHT_LOOK"); kit_blight_look = be && (!strcmp(be, "0") || !strcmp(be, "1")) ? be[0] == '1' : cfg_bool("blight_look", 0); } kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken (review P2-3) */
+    { extern void kinds_init(void); extern char kd_themes_note[600]; extern int kit_blight_look; { const char *be = getenv("KIT_BLIGHT_LOOK"); kit_blight_look = be && (!strcmp(be, "0") || !strcmp(be, "1")) ? be[0] == '1' : cfg_bool("blight_look", 1); } kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken (review P2-3) */
     const char *size = opt(a, "--size", "30"), *detail = opt(a, "--detail", "mix"), *count_s = opt(a, "--count", "20");
     const char *mini = opt(a, "--mini", ""), *sup = opt(a, "--supports", ""), *scale_s = opt(a, "--scale", ""), *seed_s = opt(a, "--seed", "");
     const char *jobs_s = opt(a, "--jobs", ""), *px_s = opt(a, "--px", "360"), *obj_s = opt(a, "--obj", "");
@@ -1142,7 +1142,7 @@ static void build_once(RunSet *rs, Bridge *br, int n, const char *variant, Built
                                                               floor kit's decayed real floors (rotten duckboards, sunken rails, rusted grates and lids,
                                                               flooded ruts ...) and, in half of the open ground, its wet sludge, even with the floor kit off */
         const char *e = getenv("KIT_BLIGHT_LOOK");
-        fk_blight = e && (!strcmp(e, "0") || !strcmp(e, "1")) ? e[0] == '1' : cfg_bool("blight_look", 0);
+        fk_blight = e && (!strcmp(e, "0") || !strcmp(e, "1")) ? e[0] == '1' : cfg_bool("blight_look", 1);
     }
     if (fk_on || fk_blight) {          /* the floor kit (cport\floorkit, rules in RULES.md): floor detail cut into, laid in or worn into the open
                                                    ground: one main feature + supporting details from the style's 42-46; before the grain */
@@ -1654,7 +1654,7 @@ static int job_build(Args *a, const char *style) {
             for (int i = 1; i <= cnt && i <= 1024; i++) nums[0][nn[0]++] = i;
         }
     }
-    { extern void kinds_init(void); extern char kd_themes_note[600]; extern int kit_blight_look; { const char *be = getenv("KIT_BLIGHT_LOOK"); kit_blight_look = be && (!strcmp(be, "0") || !strcmp(be, "1")) ? be[0] == '1' : cfg_bool("blight_look", 0); } kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken */
+    { extern void kinds_init(void); extern char kd_themes_note[600]; extern int kit_blight_look; { const char *be = getenv("KIT_BLIGHT_LOOK"); kit_blight_look = be && (!strcmp(be, "0") || !strcmp(be, "1")) ? be[0] == '1' : cfg_bool("blight_look", 1); } kinds_init(); if (kd_themes_note[0]) ev("log", "s", "text", kd_themes_note); }          /* themes.json: say what was taken */
     if (!ng) { ev("error", "s", "text", "nothing was picked (give --picks seed:n,... or --count N [--seed word])"); return 2; }
     char ts[32], dest[MAX_PATH * 3]; strftime_now(ts, sizeof ts, "%Y%m%d_%H%M%S");
     {   /* review P2-6 / N5 (2026-11-22): --folder picked_x puts this build in a batch's folder under out (several sizes:
