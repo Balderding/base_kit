@@ -359,7 +359,10 @@ static int tool_scan(int argc, char **argv) {
 }
 
 /* ---------------------------------------------------------------- --tool statics */
-static const char *ST_FILES[] = { "runner.c", "grain.c", "mfjoin.c", "audit.c", "shot.c", "plate3mf.c", "draw2d.c", "pyx.c", "pyexact.c", "pyrandom.c" };
+static const char *ST_FILES[] = { "runner.c", "grain.c", "mfjoin.c", "audit.c", "shot.c", "plate3mf.c", "draw2d.c", "pyx.c", "pyexact.c", "pyrandom.c",
+    "floorkit\\fk_core.c", "floorkit\\fk_patterns.c", "floorkit\\fk_gen.c", "floorkit\\fk_tables.c", "floorkit\\fk_build.c", "floorkit\\fk_edges.c", "floorkit\\fk_check.c",
+    "floorkit\\fk_mesh.c", "floorkit\\fk_ground.c", "floorkit\\fk_sig_a.c", "floorkit\\fk_sig_b.c", "floorkit\\fk_sig_c.c", "floorkit\\fk_sig_d.c", "floorkit\\fk_sig_e.c",
+    "floorkit\\fk_sig_f.c", "floorkit\\fk_sig_g.c", "floorkit\\fk_sig_h.c" };          /* a file not there yet (another branch) is skipped */
 static const char *ST_ALLOWED[] = {          /* each checked: safe with the runner's worker threads (the reasons were in tools/check_statics.py) */
     "on", "KIT", "CFG", "CFG_DEF", "done", "SUP_CLI", "JOIN_CLI", "SMALL_CLI", "STRICT_CLI", "SMOOTH_CLI", "STRENGTH_CLI", "ROCKS_CLI", "MEND_CLI",
     "runner_child_class", "o", "OUTF", "OUTC", "OUTL", "OUTL_ready", "SPAWN", "thc", "CB_R", "CB_N", "LIVE_DIR", "calls", "z_crc_tab", "u_sin", "u_hypot" };
