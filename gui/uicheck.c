@@ -14,7 +14,7 @@ static void ui_check(const WCHAR *tag) {
     swprintf(p, MAX_PATH, L"%ls.%ls.uicheck.txt", stShot, tag); f = _wfopen(p, L"w"); if (!f) return;
     capture(NULL); GetClientRect(hMain, &c);
     nh = nhit; for (i = 0; i < nh; i++) { H[i].r = hits[i].r; H[i].kind = hits[i].kind; H[i].idx = hits[i].idx; }
-    fprintf(f, "window %dx%d scale %.2f font %d side_max %d click_areas %d side_need_at_1 %.0f tight %d\n", c.right, c.bottom, SC, FS, sideMax, nh, sideNeed / SC, sideTight);
+    fprintf(f, "window %dx%d scale %.2f font %d side_max %d click_areas %d side_need_at_1 %.0f tight %d\n", (int)c.right, (int)c.bottom, SC, FS, sideMax, nh, sideNeed / SC, sideTight);
     for (i = 0; i < nh; i++) {          /* cut off, or overlapping another */
         RECT x;
         if (H[i].kind == H_CARD) continue;
