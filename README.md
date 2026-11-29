@@ -23,26 +23,21 @@ a preview picture. No two bases come out the same.
 - **Room for the miniature.** A clear spot is kept where the model stands (`--mini` sets its footprint).
 - **Never the same twice.** The kit remembers every base it has built and rejects one that is too like the last ten.
 - **Details from free models.** About 300 details (chests, skulls, tools, bottles, wheels, standing stones ...) are
-  made from public-domain 3D models. They are inside `bbb_kit.exe`; the Python kit fetches its own copy once, on its
-  first run, and tells you first what it fetches and from where.
-- **Optional: a local AI model as designer.** A model running on your own PC can invent new themes; the kit checks
-  and repairs its plans and does all the geometry. Without a model the built-in themes are used. Nothing leaves
-  your PC.
+  made from public-domain 3D models. They are inside `bbb_kit.exe`: nothing is downloaded.
 
-Three ways to run it (Windows):
+Two ways to run it (Windows):
 
 | Start | What it does |
 |---|---|
-| `bbb_kit.exe` | **The window.** Pick from pictures, build the ones you tick. The easiest way. **Needs nothing installed**: no Python, no libraries, no download. One file that runs from any folder |
-| `python run_set.py mine 10 --size 60` | The Python kit (Python 3.10 or newer): ten 60 mm mine bases from the built-in themes. Add `--scale 2.6` for 28 mm figures |
-| `bbb_kit.cmd` | The guided run (Python): explains every step on screen, asks the local AI model for the scenes, builds them |
+| `bbb_kit.exe` | **The window.** Pick from pictures, build the ones you tick. The easiest way. **Needs nothing installed**: no libraries, no download. One file that runs from any folder |
+| `bbb_kit.exe --job build mine --count 10 --size 60` | The same kit without the window: ten 60 mm mine bases, one JSON line per step on its output. See [3. Build bases](#3-build-bases) |
 
 ## Which version this is
 
-The kit's version number is in the file `VERSION`, and `bbb_kit.cmd` shows it in its first lines. The newest
+The kit's version number is in the file `VERSION`. The newest
 version is always the one marked **Latest** on the [Releases page](https://github.com/Balderding/base_kit/releases):
 download `bbb_kit_<version>.zip` there and unzip it anywhere. If the number in your `VERSION` file is lower than
-the one on that page, yours is an older one. (`python tools\make_release.py` makes the zip.)
+the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes the zip.)
 
 ## What is new in 2.5: no more freezes or crashes while building, faster layouts
 
@@ -471,12 +466,11 @@ thing apart; the print is one colour.
 
 ![The 2D drawing, the STL from above and the STL from the side, for three bases](docs/drawing_vs_base.png)
 
-`python tools\make_compare.py <folder with built bases> out.png` makes this picture for any run.
 
 ## What the bases look like
 
 Two bases of every size, built by 2.4.0 with the default settings, exactly as the kit made them (pictures of the finished
-STL files; `python tools\make_examples.py` makes a fresh set).
+STL files; `bbb_kit.exe --tool gallery` makes a fresh set).
 
 <!-- EXAMPLES -->
 | Size | | |
@@ -494,14 +488,13 @@ STL files; `python tools\make_examples.py` makes a fresh set).
 **Every base is one place.** A base is not a pile of objects: it has a subject (a mine shaft, a wreck, a shrine), a
 path that leads to it or past it, the things that belong to them placed where they belong, clutter where it would
 gather, and open ground in front of the subject for the miniature to stand on. Each style has 5 named themes
-("tunnel mouth", "boat landing", "robbed tomb"...), 95 in all; see [Scenes and themes](#scenes-and-themes). A local
-AI model can write new themes of its own; see [The designer model](#the-designer-model-optional). That is optional.
+("tunnel mouth", "boat landing", "robbed tomb"...), 95 in all; see [Scenes and themes](#scenes-and-themes). 
 
 Each base: round, 4 mm tall with a 12 degree sloped edge, 6 x 2 mm magnet pockets underneath (one to five, by
 size), and detail on top with no height limit: a gate, a statue or a ruin stands as tall as its scene says. Each part
 stays no taller than 3 times its own thickness, so it prints and does not snap off.
 
-The kit builds the STL itself, in Python, in a few seconds per base. No CAD program is needed.
+The kit builds the STL itself, in C, in a few seconds per base. No CAD program is needed.
 
 25 styles:
 
@@ -536,59 +529,37 @@ The kit builds the STL itself, in Python, in a few seconds per base. No CAD prog
 
 ## 1. What you need
 
-For the window (`bbb_kit.exe`): nothing. The rest of this part is for the Python kit (`run_set.py`, `bbb_kit.cmd`).
-
-- **Python 3.10 or newer** (tested on 3.15).
-- These Python libraries (shapely 2.1 or newer). Install them once:
-
-```
-python -m pip install --user shapely numpy matplotlib trimesh rtree networkx
-```
-
-If `pip` is blocked on your machine, the `python -m pip ...` form above usually still works.
+Windows 10 or 11. Nothing else: no Python, no libraries, no download.
 
 
 ## 2. Set it up (once)
 
-1. Download `bbb_kit_<version>.zip` from the [Releases page](https://github.com/Balderding/base_kit/releases) and unzip it anywhere.
-2. Open a terminal (PowerShell on Windows) in the `bbb_kit` folder.
+Download `bbb_kit_<version>.zip` from the [Releases page](https://github.com/Balderding/base_kit/releases) and unzip it anywhere.
 
-When you run a build the kit stops with a plain message if a Python library is missing or too old.
-
-### The model packs (inside the exe; fetched on the Python kit's first run)
+### The model packs (inside the exe)
 
 About 300 details (chests, skulls, tools, bottles, wheels, gravestones ...) are made from ready-made low-poly 3D
 models. They are free and in the public domain (Creative Commons Zero, CC0: anyone may use them for any purpose).
-`bbb_kit.exe` carries the models it uses inside it, so the window downloads nothing.
-
-The first time you run `bbb_kit.cmd` (the Python kit) the kit says which packs it is about to fetch, from which pages
-and how big they are, and then downloads them into `models\<pack>`: 25 packs, about 92 MB. It happens
-once, nothing else is downloaded, and nothing is sent anywhere. A pack whose licence text does not say CC0 is not
-unpacked or used. `python run_set.py ...` never downloads by itself; it only tells you if packs are missing.
-
-- To do it yourself: `python tools\get_models.py` (`--list` shows what is here; `--all` fetches every pack in
-  `models\packs.json`, about 750 MB unpacked, for trying more models).
-- By hand: `python tools\get_models.py --list` shows the pages; the fetch prints what to do for a pack that fails.
-- To stop the download: `"models_download": false` in `settings.json` (or `bbb_kit.cmd --models off`). A pack that
-  is not there only means its details are left out; everything else works the same.
+`bbb_kit.exe` carries the models it uses inside it, so it downloads nothing. `models\packs.json` lists the packs and their pages.
 
 
 ## 3. Build bases
 
-```
-python run_set.py <style> <how many> [--size MM] [--detail 1|2|3|4|mix]
-```
+The window (`bbb_kit.exe`) is the easy way: see [The window](#the-window-bbb_kitexe). The same builds without the window:
 
-You say **which theme**, **how many bases**, and optionally **what size** and **how detailed**:
+```
+bbb_kit.exe --job build <style> [--count N] [--size MM] [--detail 1|2|3|4] [--seed word] [--theme name]
+```
 
 | Command | What you get |
 |---|---|
-| `python run_set.py urban 20` | 20 new urban bases, an even mix of the four detail levels |
-| `python run_set.py mine 50 --detail 4` | 50 new mine bases, all at the most detailed level |
-| `python run_set.py badlands 10 --detail 1` | 10 new badlands bases, all simple |
-| `python run_set.py all 100` | 100 of every theme (1,900 bases) |
-| `python run_set.py urban 10 --size 40` | 10 new 40 mm urban bases |
-| `python run_set.py swamp 5 --size 60 --detail 4` | 5 new 60 mm swamp bases, most detailed |
+| `bbb_kit.exe --job build urban --count 20` | 20 new 30 mm urban bases |
+| `bbb_kit.exe --job build mine --count 5 --size 100 --detail 4` | 5 new 100 mm mine bases, most detailed |
+| `bbb_kit.exe --job build swamp --count 5 --size 60 --theme "boat landing"` | 5 new 60 mm swamp bases, all with that theme |
+| `bbb_kit.exe --job choices mine --size 60` | The designs to pick from, as the window shows them |
+| `bbb_kit.exe --job themes --out themes.json` | Every style's themes as one file (see [Adding or changing a theme](#adding-or-changing-a-theme)) |
+
+Running `bbb_kit.exe --job` with nothing after it lists every option.
 
 Detail levels:
 
@@ -640,17 +611,8 @@ How size works:
 Every base is new, whatever you ask for. Files are numbered in the order asked: `urban_30mm_001.stl`, `urban_30mm_002.stl`...
 The report lists each base's detail level.
 
-Other options:
-
-| Option | What it does |
-|---|---|
-| `-q` | Quiet: only one OK / FLAG line per base |
-| `--workers 3` | Build 3 bases at the same time (default "auto": half the CPU cores, at most 4, in `bbb_kit.exe`) |
-| `--seed abc12` | Rebuild exactly the bases of an earlier run: same theme, count and detail, plus its seed (printed at the start of every run) |
-| `--theme "tunnel mouth"` | Every base gets this theme of the style. A wrong name prints the style's themes |
-| `--plan file.json` | Build from a scene plan file (see "Editing a scene" below) |
-| `--scenes off` | The old behaviour: details placed wherever there is room, no theme |
-| `--designer on` | A local AI model writes the scene plans (see "The designer model") |
+Other options: `--workers 3` builds 3 bases at the same time (default: half the CPU cores, at most 4); `--seed abc12`
+rebuilds exactly the bases of an earlier run (same style, count and size); `--supports on` lets objects overhang.
 
 Expect 2 to 5 seconds per base at 30 and 60 mm, about 8 seconds at 100 mm and 20 to 50 seconds at 160 mm.
 
@@ -667,22 +629,9 @@ out\run_<date>_<time>_<seed>\
     urban\urban_30mm_001_plan.json   its scene plan: theme, subject, path, objects (edit it and rebuild with --plan)
     urban\failed\               STLs of attempts that failed a check (kept for reference)
     urban_report.csv            one row per attempt: result, build time, failure reason, what was dropped, theme, plan
-    plans.json                  only with --designer on: the plans the model wrote for this run
     urban_sheet.png             one picture sheet of the whole set
 out\built_signatures.txt        fingerprint of every base ever built (keeps bases from repeating; keep this file)
 ```
-
-What the terminal lines mean:
-
-- `OK urban_30mm_007 24 s  plan: table "tram stop"` - built and passed every check; its theme is "tram stop" from
-  the built-in table. `plan: designer "..."` means the model wrote it; `(2 fixes)` means the kit repaired two things in
-  the model's plan; `plan: designer failed (timeout), table "..."` means the model did not answer and a built-in
-  theme was used instead.
-- `OK ... (fresh variant after: ...)` - the first attempt failed for the reason shown, so a different base was built
-  in its place. Normal; nothing to do.
-- `OK ... dropped: rubble` - the base is fine but one small piece could not be added and was left off.
-- `FLAG urban_30mm_007 failed 4 times: ...` - no good base after every attempt. Rare. The reasons are in the report.
-
 
 ## 5. The checks every base must pass
 
@@ -696,34 +645,19 @@ What the terminal lines mean:
 
 A base that fails any check is rebuilt as a new variant, up to 4 attempts.
 
-### Measuring how different your bases are
-
-```
-python compare_bases.py out
-```
-
-compares every base with the previous 10 of its theme and with all the others, prints a summary per theme and
-writes `compare_report.csv`. The score is the percentage of the detailed area that differs by more than 0.3 mm,
-using the best of 72 rotations (a round base turned by hand is still the same base). The same base turned scores
-1-4 %; unrelated bases usually score 30-80 %. Themes with a repeating floor (corridor, infestation, urban) score
-lower because the floor pattern is shared by design.
-
-
 ## 6. Settings (settings.json)
 
 Everything is optional.
-The old Python kit's own keys (the SolidCraft path, its merge and chamfer timings, `engine`, `models_download`) are in `settings_python.json`; bbb_kit.exe does not use them.
 
 | Setting | Default | What it does |
 |---|---|---|
 | `scenes` | true | Every base is one place with a theme. false = details wherever there is room (the kit before scenes) |
-| `designer` | off | The local AI model that can write scene plans; see "The designer model" for its settings |
 | `big_base_height_factor` | 1.5 | Bases of 60 mm and up may carry detail this much taller (3.3 mm x 1.5) |
 | `out_folder` | `out` | Where runs are saved |
 | `workers` | "auto" | Bases built at the same time ("auto" = half the CPU cores, at most 4, in `bbb_kit.exe`; or a number) |
 | `below_normal_priority` | true | The building runs below normal priority, so a game or other program in front keeps the CPU; idle cores still go to the kit |
 | `cpu_threads` | true | One base's height field and mesh on as many CPU threads as it needs, up to every thread the PC has, in C (a number = that many threads; false = one core, the proven path). The window's CPU threads switch wins |
-| `detail_step_mm` | 0.1 | The highest step on a rounded object (barrel, dome, log), in mm: smaller is smoother. 0 = the Python kit's steps (up to 18 per object) |
+| `detail_step_mm` | 0.1 | The highest step on a rounded object (barrel, dome, log), in mm: smaller is smoother. 0 = the old coarse steps (up to 18 per object) |
 | `smaller_files` | true | Each STL simplified by Manifold (flat parts in fewer triangles, the shape moves no more than `smaller_files_mm`, 0.005). The window's Smaller files switch wins |
 | `strict_check` | true | The print check also runs Manifold's own test of a valid closed solid. The window's Strict check switch wins |
 | `plate_cover` | 0.97 | A small object on floor plates must be on them for at least this share of its area (else it is not placed there). 0 = off |
@@ -757,20 +691,20 @@ The old Python kit's own keys (the SolidCraft path, its merge and chamfer timing
 | `side_picture` | true | A level side view of each picked base (`_side.png` beside its STL): the real edge and how tall things stand |
 | `file_name` | `{style}_{size}mm_{theme}_{seed}_{n}` | The picked files' names. Also `{date}`. Only letters, digits, - and _ are kept. `--name` wins |
 | `supports_join` | true | With supports on, the objects are joined into the base as one solid (Manifold), pieces in the air left out. false = each object its own shell. The window's Join switch wins |
-| `video_card` | true | 3D pictures drawn by the video card (Direct3D 11; Windows' software renderer if there is no card). false = Python draws them. The window's Video card switch wins |
+| `video_card` | true | 3D pictures drawn by the video card (Direct3D 11; Windows' software renderer if there is no card). false = drawn without the video card. The window's Video card switch wins |
 | `max_attempts` | 4 | Tries per base before it is flagged |
 | `max_detail_height_mm` | 0 | Tallest detail above the 4 mm base. 0 = no limit |
 | `max_slenderness` | 3.0 | A part may be this many times taller than it is thick. 0 = no such limit |
 | `miniature` | `biped` | The kind of miniature the bases are for; see [The miniature](#the-miniature) |
 | `min_difference_pct` | 15 | A new base must differ at least this much from each of the last `compare_last`. 0 turns the check off |
 | `compare_last` | 10 | How many earlier bases of the theme each new one is compared with |
-| `extra_details` | true | Add random extras from the detail library (`details.py`, about 30 per theme) |
+| `extra_details` | true | Add random extras from the detail library (about 30 per theme) |
 | `random_mix` | true | Random layout and feature mix per base. false = fixed mix per number |
 | `always_new` | true | Fresh seed and folder every run. false = the same designs every time |
 | `chamfer_rocks` | true | Chamfered tops on rocks, slabs and mounds |
 | `chamfer_grates` | true | Small chamfer on grate slots |
 | `base_limit_secs` | 180 | A build that runs longer is stopped and retried |
-| `mesh_keep_running` | true | The builder stays running between bases, so Python starts once per worker. false = one process per base |
+| `mesh_keep_running` | true | The builder stays running between bases. false = one process per base |
 | `batch_limit_mins` | 300 | A whole run stops after this long |
 | `stop_if_fail_fraction` | 0.25 | A run stops early if this share of bases is flagged |
 | `max_dropped_pieces` | 4 | More dropped pieces than this fails the attempt |
@@ -780,8 +714,6 @@ The old Python kit's own keys (the SolidCraft path, its merge and chamfer timing
 
 | What you see | What to do |
 |---|---|
-| `missing python packages: ...` | Run the install line it prints |
-| `--engine mesh needs shapely 2.1 or newer` | Run the upgrade line it prints |
 | `STOPPING: too many failures` | Something systematic is wrong. Check the reasons in the report; try `--workers 1` |
 | Builds are very slow | Lower `--workers` (too many at once fight for the CPU) |
 | Many `FLAG` lines | Send the `_report.csv`; the failure reason column says what broke |
@@ -792,93 +724,36 @@ The old Python kit's own keys (the SolidCraft path, its merge and chamfer timing
 
 | File | What it is |
 |---|---|
-| `run_set.py` | **The one you run.** Builds, checks, retries, writes the report and sheet |
-| `bbb_kit.cmd`, `tools/bbb_kit.py` | The guided run with the local AI model as designer |
+| `bbb_kit.exe` | The kit: the window, the builds (`--job`), the tools (`--tool`). In the release zip; built by `gui\build.cmd` |
 | `VERSION` | The kit's version number |
-| `bbb_kit.exe`, `gui/` | The window (in the release zip) and its source: one C file, its build script |
-| `tools/gui_job.py`, `tools/choices.py` | What the window runs in the background: draw the designs to pick from, build the picked ones |
-| `tools/make_compare.py` | The picture of drawings beside finished bases |
-| `scenes.py` | Puts a base together as one place: subject, path, the things that belong to them, clutter, open ground |
-| `themes.py` | The themes of the first 19 styles, one line each. Add your own here (the newer styles keep theirs in `style_<name>.py`) |
-| `designer.py` | Asks a local AI model for scene plans (optional) |
-| `mesher.py` | The builder: turns a base's shape list into the STL |
-| `features.py` | Multi-part details (wheel, cart, well...) and the large landmark features |
-| `tools/look.py` | Review sheets: 2D pictures of freshly generated bases with their themes |
-| `tools/all_themes.py` | Builds every theme once and puts each through the print check |
-| `tools/theme_table.py` | Prints the theme table (and rewrites it in this README) |
-| `tools/rel.py`, `tools/tags.py` | Show where each "where" puts things on a base; list every detail's tags |
-| `tools/designer_bench.py`, `tools/test_designer.py` | Compare designer models; check that a bad model reply never breaks a build |
-| `compare_bases.py` | Measures how different bases are (also used by `run_set.py`) |
 | `settings.json` | Your settings |
-| `gg3.py`, `gg2.py`, `gg.py` | The generator: layouts, features and the shape list of each base |
-| `details.py` | The extra detail library, about 30 detail types per theme |
-| `styles2.py` | The 12 newer themes (swamp to coast): layouts, features and their detail libraries |
-| `sizefix.py` | Makes the ground layouts follow the base size (pieces keep their size, there are more of them) |
-| `kit_settings.py` | Loads `settings.json` |
-| `style_details.py`, `sd_*.py` | Twenty more details for every style, found in that style only |
-| `sd_r.py`, `sd_r_<style>.py` | The same details drawn again, better (corridor, badlands, infestation, cynder, trederra, maahl, targa) |
-| `sd_mesh.py`, `sd_r_models.py` | Turn the public-domain models in `models\` into details |
-| `sd_r_models_a.py` ... `_d.py` | The details made from models, one table per style |
-| `tools/used_packs.py`, `tools/get_more_models.py` | Mark the packs the details use; pull down further packs to look at (not used by the kit) |
-| `tools/get_models.py`, `models/packs.json` | Fetch the model packs (first run), the list of packs and their pages |
-| `tools/sd_bench.py`, `tools/sd_close.py` | Prove a style's details build; close-up sheets to judge their shapes |
-| `tools/make_examples.py`, `tools/make_release.py` | Make the example pictures above; make the zip for the Releases page |
-| `sc_client.py` | Part of the old SolidCraft builder (not used, see "How the builder works") |
+| `gui\` | The window's source and its build script (`build.cmd`) |
+| `cport\` | The kit in C: layouts, scenes, details, the builder, the checks, the pictures, the tools |
+| `models\packs.json`, `models\SOURCES.md` | The model packs the details are made from, their pages and licences |
+| `examples\` | The example pictures in this README |
 
-## 9. Preview designs
+The tools, all inside the exe:
 
-```
-python gg3.py urban previews          one theme
-python gg3.py all previews            every theme (takes several minutes)
-python gg3.py swamp previews --size 60     previews at another base size
-```
-
-Add `--theme "name"`, `--plan file.json`, `--scenes off` or `--designer on` as with `run_set.py`.
-
-For a quick look at scenes, `python tools/look.py mine,frontier sheet.png --size 100 --n 6` draws six fresh bases per
-style with the theme in each title.
-
-`gg3.py` draws a 2D sheet of 20 bases per theme (`previews\urban_30mm_preview.png`), one row per detail level (5 of each). It uses a fresh
-random seed each time and prints it. To build exactly the bases on a sheet, pass that seed to the builder:
-`python run_set.py urban 20 --seed <seed>` (add the same `--size` if you used one). (If a base fails a check during the build, the builder swaps in a
-different one, so an occasional base can differ from the sheet.)
+| Command | What it does |
+|---|---|
+| `bbb_kit.exe --tool release` | The zip for the Releases page: the last commit's files and the exe (runs `statics` first) |
+| `bbb_kit.exe --tool gallery` | Fresh example pictures built by this exe, the EXAMPLES table below and `examples\sheet_<version>.png` |
+| `bbb_kit.exe --tool themes --readme` | Writes the theme table in this README from the kit's own themes |
+| `bbb_kit.exe --tool statics` | Checks the code the worker threads run for shared state they could race on |
+| `bbb_kit.exe --tool scan` | Searches every file going into the repo for words that must not be in it (its word lists stay on the maker's PC) |
 
 ## How the builder works
 
 The generator describes each base as a list of shapes (outlines, heights, slopes, cuts, rim rules). The builder
-(`mesher.py`) works out the height of the top surface everywhere and writes the mesh: sloped faces are real slopes,
+(`cport\mesh.c`) works out the height of the top surface everywhere and writes the mesh: sloped faces are real slopes,
 the rim has the 12 degree edge (360 facets round), the magnet pocket is underneath. Every base then goes through the
-print check, duplicate check and similarity check. Needs shapely 2.1 or newer.
-
-Measured on a slow 2-core machine, 2 workers, all 19 themes x 2, top detail (after the 2026-11-12 speed-up):
-
-| Size | Built | First try | Build time per base | Whole run of 38 bases |
-|---|---|---|---|---|
-| 30 mm | 38/38 | 38 | 1.6 s average, 9 s worst | 53 s |
-| 60 mm | 38/38 | 38 | 2 s average, 9 s worst | about 1.5 min |
-| 100 mm | 38/38 | 36 | 4.8 s average, 10.5 s worst | 156 s |
-
-The builder stays running between bases (`mesh_keep_running` in `settings.json`), so Python and its libraries
-start once per worker, not once per base. Set it to `false` to go back to one process per base.
+print check, duplicate check and similarity check.
 
 Known limits:
 - The 0.1 mm grate chamfer is not applied.
 - A cut that reaches the rim stops 0.02 mm short of it.
 - Nothing overhangs unless `--supports on` is used (see [Supports allowed](#supports-allowed)).
 - Some bases have a few "pinched" edges (walls meeting on one line). The print check allows them.
-
-Measured on balderding's PC on 2026-11-14 (Python 3.15, 4 bases building at once), all 19 styles x 2, top detail, scenes on.
-Every base passed on the first try:
-
-| Size | Built | Build time per base |
-|---|---|---|
-| 30 mm | 38/38 | 3.6 s average, 18 s worst |
-| 60 mm | 38/38 | 3.2 s average, 9 s worst |
-| 100 mm | 38/38 | 7.6 s average, 20 s worst |
-| 160 mm (mine, swamp, temple) | 6/6 | 23 s average, 48 s worst |
-
-The kit once also had a SolidCraft builder (`--engine solidcraft`). It is no longer used or maintained; its code is
-still in the files (`sc_client.py`, the build steps in `gg3.py`) but nothing in this guide needs it.
 
 ## Magnet pockets
 
@@ -899,7 +774,7 @@ longer (120x92, 150x95, 170x109). Every pocket is more than 8 mm from the edge.
 
 ## Oval bases
 
-`python run_set.py temple 4 --size 105x70` builds four 105 x 70 mm oval bases; in the window, the oval sizes are the
+`bbb_kit.exe --job build temple --count 4 --size 105x70` builds four 105 x 70 mm oval bases; in the window, the oval sizes are the
 second block of the base size choices. Files are named by size like the round ones: `temple_105x70mm_001.stl`.
 
 - The scene is laid out as for a round base as long as the oval (with the scenery scale, as for a round base of
@@ -943,8 +818,7 @@ With `"scenes": true` (the default) each base is put together as one place, in t
 Bases under 60 mm have no room for a subject and a path. They take a theme's objects and gather them round one focal
 piece instead. From 40 mm the theme's subject is used when it covers less than 30 % of the top.
 
-Every theme was built with the mesh builder at 60, 100, 130 and 160 mm and put through the print check
-(`python tools/all_themes.py --size 100` repeats that test).
+Every theme was built with the mesh builder at 60, 100, 130 and 160 mm and put through the print check.
 
 ### The miniature
 
@@ -966,8 +840,6 @@ front of the subject. `"miniature"` in `settings.json` (or `--mini` on the comma
 | `none` | No miniature | Nothing |
 | `mix` | A different kind for every base | |
 
-The designer model is told which kind it is designing for.
-
 ### The edge of the base
 
 Nothing stands round the edge without a reason. Clutter never gathers along the rim, no object is placed "along the
@@ -986,7 +858,7 @@ street, ice plateau) get a cliff or wall about one base in three. Open country h
 ### Rounded objects
 
 Barrels, kegs, sacks, logs, pots, tanks, chest lids, tents, wheels, bones and skulls are round, not boxes. An object
-is described as a few solids, and `sculpt()` in `scenes.py` merges them into one smooth surface: at a dozen heights
+is described as a few solids, and `sculpt()` in the scene code merges them into one smooth surface: at a dozen heights
 it takes the outline of everything that stands higher, and the mesh builder joins each outline to the next with a
 true sloped face. Overlapping solids are fine (the dome, brow and cheekbones of a skull; a barrel lying in the saddle
 of two others), and hollows can be cut in (eye sockets, the mouth of a pot). The solids:
@@ -1032,69 +904,11 @@ overlapping shells when it slices, so the print is one piece, but the STL is not
 no longer counts loose pieces in this mode. (Joining them in the file needs a mesh boolean library, which is not
 installed.)
 
-## Making bases with the designer (`bbb_kit.cmd`)
-
-```
-bbb_kit.cmd --styles mine,dungeon,frontier --basestobuild 2
-bbb_kit.cmd --styles all --basestobuild 1 --size 100 --mini mix
-```
-
-For each style it asks the local model for that many scene plans, shows what it sent and what came back, checks
-every plan out loud, builds each one with the mesh builder and puts it through the print check. If no model server
-is answering it starts Qwen itself (hidden) and stops it again at the end; a server that was already running is
-left running. Everything from one run goes in one folder, `outbases_<date>_<time>`, whatever the number of sizes and styles: the pictures at the top of it, the STLs and plans in a folder per style.
-
-| Option | Default | |
-|---|---|---|
-| `--styles` | `mine,swamp,temple` | A list, or `all` for the 25 styles |
-| `--basestobuild` | 4 | Bases to build per style, per size. The model writes one plan for each |
-| `--build` | all of them | Build only the first few of the plans the model wrote |
-| `--supports` | off | `on`: objects may overhang, so the print needs supports. See [Supports allowed](#supports-allowed) |
-| `--detail` | 4 | Amount of detail, 1 (sparse) to 4 (most): how many of the style's own features and how much clutter go in |
-| `--size` | 100 | Base size in mm. A list (`60,100`) or `all` (30, 40, 50, 60, 80, 100, 130, 160) makes every size in turn |
-| `--mini` | from settings | The kind of miniature, see above |
-| `--url` | `http://127.0.0.1:8081/v1` | Where the model server listens |
-
 ### The themes
 
 <!-- themes:start -->
 | Style | Theme | Subject | Path | Belongs to it |
 |---|---|---|---|---|
-| `mine` | tunnel mouth | doorway on the rim | rail track, to it | cart, timbers, pick, shovel, orepile, lantern, rubble |
-| `mine` | shaft head | shaft with windlass | footpath, to it | ladder, keg, crates, rope, timbers, orepile |
-| `mine` | blast site | crater | cables, to it | crate, holes, rubble, pick, keg |
-| `mine` | ore siding | stacked crates and barrels | rail track, past it | cart, orepile, shovel, barrels, beam |
-| `mine` | miners' camp | camp fire and bedrolls | footpath, to it | crates, keg, pick, shovel, lantern, timbers |
-| `swamp` | sunken shrine | ruined building | stepping stones, to it | drum, runes, shrubs, skull, stub |
-| `swamp` | boat landing | wreck | boardwalk, to it | posts, rope, crate, spear, shrubs |
-| `swamp` | hanging tree | great stump | vein or root, past it | fairy, bones, stump, skull |
-| `swamp` | serpent pool | pool | stream, to it | eggs, nest, tentacle, shrubs |
-| `swamp` | hunters' hide | camp fire and bedrolls | boardwalk, to it | spear, carcass, posts, sacks |
-| `cynder` | lava vent | crater | stream, to it | crystals, rubble, crack |
-| `cynder` | forge altar | platform with a brazier | paved way, to it | slab, chain, pick, rubble, brazier |
-| `cynder` | obsidian field | spires | footpath, to it | pick, crate, crystals |
-| `cynder` | ash burial | giant skeleton | none | ribs, runes, brazier |
-| `cynder` | rail to the deep | doorway on the rim | rail track, to it | cart, timbers, brazier, pick |
-| `targa` | frozen gate | doorway on the rim | paved way, to it | stub, crystals, boulder |
-| `targa` | power core | machine | pipe run, to it | vent, cables, grate, crystals |
-| `targa` | crashed pod | wreck | footpath, to it | tiles, crystals, slab |
-| `targa` | ice garden | spires | stepping stones, to it | runes, boulder, crystals |
-| `targa` | hall of pillars | colonnade | paved way, past it | drum, slab, crystals |
-| `trederra` | gun pit | sandbagged gun pit | boardwalk, to it | casings, crates, sandbags, posts |
-| `trederra` | shell hole | crater | footpath, past it | rifle, lid, posts, ladder |
-| `trederra` | dugout entrance | doorway on the rim | boardwalk, to it | sandbags, sign, crates, lantern |
-| `trederra` | supply dump | stacked crates and barrels | wagon ruts, to it | cart, barrels, oildrum, shovel, crates, sacks |
-| `trederra` | field graves | row of graves | footpath, to it | rifle, posts, shovel |
-| `fortress` | garden shrine | platform with an altar | stepping stones, to it | lantern, boulder, puddle |
-| `fortress` | gatehouse | doorway on the rim | paved way, to it | spear, brazier, posts |
-| `fortress` | koi pond | pool | stepping stones, past it | lantern, boulder, planks |
-| `fortress` | armoury | stacked crates and barrels | paved way, to it | posts, chest, lid, sword, spear |
-| `fortress` | dojo floor | ruined building | paved way, to it | sword, spear, brazier, urn |
-| `beast` | feeding pit | tentacle pit | vein or root, past it | bones, carcass, teeth |
-| `beast` | the heart | great organ with veins | vein or root, to it | pustules, eggs, puddle |
-| `beast` | swallowed wreck | wreck | stream, past it | chest, anchor, crate, pustules |
-| `beast` | brood nest | great nest | vein or root, to it | eggs, pustules |
-| `beast` | jaw line | ruined wall | none | teeth, pustules, puddle |
 | `badlands` | dry camp | camp fire and bedrolls | footpath, to it | sacks, rifle, wheel, keg |
 | `badlands` | boot hill | row of graves | footpath, to it | shovel, posts, sign |
 | `badlands` | broken wagon | broken wagon | wagon ruts, past it | wheel, crate, barrel, bones |
@@ -1119,12 +933,47 @@ left running. Everything from one run goes in one folder, `outbases_<date>_<time
 | `infestation` | egg chamber | great nest | vein or root, past it | eggs, puddle |
 | `infestation` | overrun cargo | stacked crates and barrels | vein or root, to it | crates, tentacle, skull |
 | `infestation` | acid pool | pool | stream, to it | bones, crystals, pustules |
-| `infestation` | cocooned wreck | wreck | cables, to it | pustules, ribs, eggs |
+| `infestation` | cocooned wreck | wrecked vehicle | cables, to it | pustules, ribs, eggs |
 | `urban` | bomb site | crater | cables, past it | slab, rubble, sign |
 | `urban` | barricade | ruined wall | none | sandbags, oildrum, casings, crates |
 | `urban` | tram stop | stacked crates and barrels | rail track, past it | sign, planks, grate, wheel |
 | `urban` | collapsed shopfront | ruined building | paved way, past it | rubble, beam, tiles |
 | `urban` | open manhole | shaft with windlass | pipe run, to it | lid, ladder, posts, wrench |
+| `mine` | tunnel mouth | doorway on the rim | rail track, to it | cart, timbers, pick, shovel, orepile, lantern, rubble |
+| `mine` | shaft head | shaft with windlass | footpath, to it | ladder, keg, crates, rope, timbers, orepile |
+| `mine` | blast site | crater | cables, to it | crate, holes, rubble, pick, keg |
+| `mine` | ore siding | stacked crates and barrels | rail track, past it | cart, orepile, shovel, barrels, beam |
+| `mine` | miners' camp | camp fire and bedrolls | footpath, to it | crates, keg, pick, shovel, lantern, timbers |
+| `swamp` | sunken shrine | ruined building | stepping stones, to it | drum, runes, shrubs, skull, stub |
+| `swamp` | boat landing | wreck | boardwalk, to it | posts, rope, crate, spear, shrubs |
+| `swamp` | hanging tree | great stump | vein or root, past it | fairy, bones, stump, skull |
+| `swamp` | serpent pool | pool | stream, to it | eggs, nest, tentacle, shrubs |
+| `swamp` | hunters' hide | camp fire and bedrolls | boardwalk, to it | spear, carcass, posts, sacks |
+| `cynder` | lava vent | crater | stream, to it | crystals, rubble, crack |
+| `cynder` | forge altar | platform with a brazier | paved way, to it | slab, chain, pick, rubble, brazier |
+| `cynder` | obsidian field | spires | footpath, to it | pick, crate, crystals |
+| `cynder` | ash burial | giant skeleton | none | ribs, runes, brazier |
+| `cynder` | rail to the deep | doorway on the rim | rail track, to it | cart, timbers, brazier, pick |
+| `targa` | frozen gate | doorway on the rim | paved way, to it | stub, crystals, boulder |
+| `targa` | power core | machine | pipe run, to it | vent, cables, grate, crystals |
+| `targa` | crashed pod | wrecked vehicle | footpath, to it | tiles, crystals, slab |
+| `targa` | ice garden | spires | stepping stones, to it | runes, boulder, crystals |
+| `targa` | hall of pillars | colonnade | paved way, past it | drum, slab, crystals |
+| `trederra` | gun pit | sandbagged gun pit | boardwalk, to it | casings, crates, sandbags, posts |
+| `trederra` | shell hole | crater | footpath, past it | rifle, lid, posts, ladder |
+| `trederra` | dugout entrance | doorway on the rim | boardwalk, to it | sandbags, sign, crates, lantern |
+| `trederra` | supply dump | stacked crates and barrels | wagon ruts, to it | cart, barrels, oildrum, shovel, crates, sacks |
+| `trederra` | field graves | row of graves | footpath, to it | rifle, posts, shovel |
+| `fortress` | garden shrine | platform with an altar | stepping stones, to it | lantern, boulder, puddle |
+| `fortress` | gatehouse | doorway on the rim | paved way, to it | spear, brazier, posts |
+| `fortress` | koi pond | pool | stepping stones, past it | lantern, boulder, planks |
+| `fortress` | armoury | stacked crates and barrels | paved way, to it | posts, chest, lid, sword, spear |
+| `fortress` | dojo floor | ruined building | paved way, to it | sword, spear, brazier, urn |
+| `beast` | feeding pit | tentacle pit | vein or root, past it | bones, carcass, teeth |
+| `beast` | the heart | great organ with veins | vein or root, to it | pustules, eggs, puddle |
+| `beast` | swallowed wreck | wrecked vehicle | stream, past it | crate, bones, pustules |
+| `beast` | brood nest | great nest | vein or root, to it | eggs, pustules |
+| `beast` | jaw line | ruined wall | none | teeth, pustules, puddle |
 | `frontier` | water stop | well | wagon ruts, past it | keg, posts, prints, barrel |
 | `frontier` | broken wagon | broken wagon | wagon ruts, past it | wheel, crate, barrel, rifle |
 | `frontier` | corral | fenced ring | footpath, to it | keg, sacks, posts, rope |
@@ -1155,7 +1004,7 @@ left running. Everything from one run goes in one folder, `outbases_<date>_<time
 | `coast` | tide pool | pool | stream, to it | pebbles, shrubs, nest |
 | `coast` | beach camp | camp fire and bedrolls | footpath, to it | timbers, posts, anchor, barrel, sacks |
 | `coast` | whale bones | giant skeleton | none | shrubs, pebbles, posts |
-| `ashveil` | buried transport | wreck | wagon ruts, past it | wheel, crate, tank, rubble, bones |
+| `ashveil` | buried transport | wrecked vehicle | wagon ruts, past it | wheel, crate, tank, rubble, bones |
 | `ashveil` | pipeline break | machine | pipe run, past it | oildrum, puddle, wrench, cables, rubble |
 | `ashveil` | scavengers' camp | camp fire and bedrolls | footpath, to it | crates, sacks, oildrum, rifle, wrench, timbers |
 | `ashveil` | marker pylon | platform with a column | stepping stones, to it | sign, posts, cables, skull, bones |
@@ -1168,7 +1017,7 @@ left running. Everything from one run goes in one folder, `outbases_<date>_<time
 | `ferrum` | gear pit | crater | cables, to it | gear, rubble, wrench, oildrum, crack |
 | `ferrum` | cable run | ruined wall | cables, past it | cables, grate, lid, oildrum, wrench |
 | `ferrum` | vent stack | machine | pipe run, to it | vent, grate, tank, cables, lid |
-| `ferrum` | fallen work-machine | broken wagon | wagon ruts, to it | gear, wheel, wrench, cables, rubble, oildrum |
+| `ferrum` | fallen work-machine | wrecked vehicle | wagon ruts, to it | gear, wheel, wrench, cables, rubble, oildrum |
 | `ferrum` | slag heap | spires | rail track, past it | cart, rubble, rocks, oildrum, puddle |
 | `obelis` | tomb gate | doorway on the rim | paved way, to it | steps, slab, tiles, coins |
 | `obelis` | fallen monolith | plinth and fallen statue | stepping stones, to it | slab, rubble, tiles, grate |
@@ -1184,92 +1033,13 @@ left running. Everything from one run goes in one folder, `outbases_<date>_<time
 | `thornwild` | maw flower | tentacle pit | footpath, to it | bones, skull, rifle, pustules, shrubs |
 | `thornwild` | spore field | great nest | footpath, past it | pustules, eggs, prints, puddle, shrubs |
 | `thornwild` | fungus ring | ritual circle | stepping stones, to it | bones, fairy, shrubs |
-| `thornwild` | overgrown wreck | wreck | footpath, to it | crates, rifle, tentacle, shrubs, bones, cables |
+| `thornwild` | overgrown wreck | wrecked vehicle | footpath, to it | crates, rifle, tentacle, shrubs, bones, cables |
 <!-- themes:end -->
 
 ### Adding or changing a theme
 
-Themes are one line each in `themes.py`:
-
-```python
-T("tunnel mouth", "portal", "track:to", "path:cart wall:timbers*2 path:pick yard:orepile front:lantern back:rubble*2"),
-```
-
+`bbb_kit.exe --job themes --out themes.json` writes every style's themes into one file. Each theme is
 name, subject, path (`kind:to`, `kind:past` or `none`), then the objects as `where:what` with an optional `*count`
-(the count is for a 60 mm base; bigger bases get more). The file's first lines list the extra options (`also`, `pal`,
-`clutter`, `open`, `ban`). The subjects, paths and objects you may name are the keys of `SUBJECTS`, `PATHS` and
-`PROP_NAMES` in `scenes.py`. `python tools/look.py mine sheet.png --size 100 --theme "your theme"` shows the result.
+(the count is for a 60 mm base; bigger bases get more). Change or add what you like and keep the file beside
+`bbb_kit.exe` as `themes.json`: the kit reads it at start and says what it took.
 
-### Editing a scene
-
-Each built base has a `<name>_plan.json` beside its STL: the theme name, the subject with its angle (degrees round
-the base), distance from the centre and size, the path, the objects and the clutter amounts. Change what you like and
-build it again:
-
-```
-python run_set.py mine 1 --size 100 --plan out\run_...\mine\mine_100mm_003_plan.json
-```
-
-The kit checks the file first: unknown names are dropped, numbers are put back in range, and it says what it changed.
-
-
-## The designer model (optional)
-
-The built-in table has 5 themes per style. A local AI model can invent more from the same parts: "windlass shaft",
-"rusted cart", "serpent burial cairn". The model only writes the plan (the same small file as above). The kit checks
-it, repairs it and does all the geometry. If the model is off, slow, wrong or not running, the kit uses its built-in
-themes: **a base never fails because of the model.** Nothing leaves your PC, and no account or key is needed.
-
-```
-python run_set.py mine 10 --size 100 --designer on
-```
-
-It needs a model server on your PC that speaks the OpenAI chat format (llama.cpp's `llama-server`, LM Studio, vLLM)
-or Ollama. The plans for a style are asked for before its bases are built, 8 per call, one call at a time.
-
-Settings, in the `designer` block of `settings.json`:
-
-| Setting | Default | What it does |
-|---|---|---|
-| `enabled` | false | true = use the model on every run (same as `--designer on`) |
-| `api` | `openai` | `openai` for llama-server, LM Studio and vLLM; `ollama` for Ollama |
-| `url` | `http://127.0.0.1:8081/v1` | Where the server listens. LM Studio: `http://localhost:1234/v1`. Ollama: `http://localhost:11434` |
-| `model` | (empty) | Model name; empty = the first model the server lists |
-| `temperature` | 0.9 | Higher = more varied plans |
-| `timeout_secs` | 60 | A call that takes longer is given up and the built-in themes are used |
-| `retries` | 2 | Extra tries when a reply is not usable |
-| `batch` | 8 | Plans asked for per call. Lower it for a slow model so a call stays inside the time limit |
-| `cache` | true | Plans a run did not use are kept in `out\plan_cache.json` for the next run |
-| `thinking` | false | Models that "think" before answering are told not to: plans do not need it and it takes most of the time |
-
-Same seed, same bases: a run with the designer on saves its plans in `plans.json` in the run folder, and
-`--seed X` reuses the plans of the earlier run with that seed. If that file is gone, a same-seed rebuild only matches
-with the designer off.
-
-### Which model
-
-Measured on balderding's PC (RTX 4090, 24 GB) on 2026-11-14 with `tools/designer_bench.py`: 20 plans asked for in each of
-mine, swamp and temple at 100 mm, and 4 plans per style built and print-checked.
-
-| Measure | Qwen 3.8 27B (Q4_K_M, llama-server) | DeepSeek V4.1-Flash (Strata server) |
-|---|---|---|
-| Valid JSON | 100 % | 100 % |
-| Plans accepted as they came | 97 % | 72 % |
-| Plans accepted after the kit's fixes | 100 % | 82 % |
-| Different theme names | 60 of 60 | 49 of 49 |
-| Objects from the style's own list | 100 % | 98 % |
-| Seconds per plan | 2.0 | 7.1 |
-| Built with the subject placed | 12 of 12 | 12 of 12 |
-| Passed the print check | 12 of 12 | 12 of 12 |
-| Graphics memory used | 18.7 GB with a 16K context | 22.6 GB |
-
-**Qwen 3.8 27B is the one to use** and the default `url` points at its server (`G:\LLM\start-llm-server.cmd`, port
-8081). DeepSeek needs `"url": "http://127.0.0.1:8080/v1"`, `"batch": 4` and `"timeout_secs": 300`. Ten 100 mm mine
-bases with Qwen writing the plans: 39 seconds for the plans, 10 of 10 built, 10 theme names that are not in the
-built-in table. The full report and the picture sheets are in `out\designer_bench`.
-
-To compare other models: start one server, run
-`python tools/designer_bench.py --models "name=http://127.0.0.1:8081/v1"`, stop it, start the next. Results add up in
-`out\designer_bench\report.md`. `python tools/test_designer.py` checks, with a fake server and no GPU, that a cut-off
-reply, an unknown object, numbers out of range, a slow answer and a missing server all end in a repair or in the
-built-in themes.

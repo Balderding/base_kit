@@ -679,6 +679,12 @@ static void zlib_compress(const unsigned char *in, size_t n, Bits *o) {
     uint32_t ad = adler32(in, n); put_byte(o, ad >> 24); put_byte(o, ad >> 16); put_byte(o, ad >> 8); put_byte(o, ad);
     free(head); free(prev);
 }
+/* raw deflate (no zlib header, no Adler-32) for zip entries (kittools.c --tool release): malloc'd, *outn its size */
+unsigned char *d2_deflate_raw(const unsigned char *in, size_t n, size_t *outn) {
+    Bits o = { 0 }; zlib_compress(in, n, &o);
+    if (!o.b || o.n < 6) { free(o.b); *outn = 0; return NULL; }
+    memmove(o.b, o.b + 2, o.n - 6); *outn = o.n - 6; return o.b;
+}
 static const uint32_t crc_tab[256] = {          /* PNG's CRC-32 table, precomputed (it was filled on first use: a race between worker threads) */
     0x00000000u, 0x77073096u, 0xee0e612cu, 0x990951bau, 0x076dc419u, 0x706af48fu, 0xe963a535u, 0x9e6495a3u,
     0x0edb8832u, 0x79dcb8a4u, 0xe0d5e91eu, 0x97d2d988u, 0x09b64c2bu, 0x7eb17cbdu, 0xe7b82d07u, 0x90bf1d91u,
