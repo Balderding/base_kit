@@ -46,4 +46,6 @@ unsigned char *d2_png_read_rgba(const char *path, int *w, int *h);
 /* gui_job.see_through(src, dst, px): white round the picture made see-through (floodfill from the white corners,
    thresh 6), cropped to what is left (getbbox), thumbnail((px, px), LANCZOS), saved. 1 = ok; 0 = err says why */
 int d2_see_through(const char *src, const char *dst, int px, char *err, int errlen);
+/* raw deflate (no zlib header or trailer) of n bytes, for zip entries: malloc'd, *outn its size; NULL if n == 0 */
+unsigned char *d2_deflate_raw(const unsigned char *in, size_t n, size_t *outn);
 #endif
