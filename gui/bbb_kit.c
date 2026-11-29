@@ -190,11 +190,12 @@ static const char *MINIS[] = { "default", "biped", "wide", "walker", "tripod", "
 
 static int S(double x) { return (int)(x * SC + 0.5); }
 static int snp(double v) { return (int)floor(v / PX + 0.5) * PX; }          /* to the nearest whole art pixel */
+static long nRedraw;          /* how many redraws were asked for (the BBB_TEST_REDRAWS test reads it) */
 #ifdef BBB_GY
 void gy_wake(void);          /* guicy.h: the GUICy face draws a new frame (it paints from its own last frame) */
-static void redraw(void) { gy_wake(); }
+static void redraw(void) { nRedraw++; gy_wake(); }
 #else
-static void redraw(void) { InvalidateRect(hMain, NULL, FALSE); }
+static void redraw(void) { nRedraw++; InvalidateRect(hMain, NULL, FALSE); }
 #endif
 static int npicked(void) { int i, k = 0; for (i = 0; i < ncell; i++) k += cells[i].picked && cells[i].state == ST_NONE; return k; }
 
@@ -264,6 +265,7 @@ typedef struct LiveC {
     LiveNote nt; int have; GpImage *plan; WCHAR planPath[MAX_PATH];
     float *pts; int npts, cappts, *pstart, npoly, cappoly; char *pkind; long long shOff;
     double expect, shownLeft, tEnd; int segS[16]; double segT[16]; int nseg;
+    unsigned sig;          /* live_sig at the last poll: what the card showed */
 } LiveC;
 static WCHAR liveDir[MAX_PATH], liveTimes[MAX_PATH]; static double jobT0; static int bigPick = -1, bigNow = -1, shrinkI = -1; static DWORD shrinkT; static RECT shrinkFrom, cardR[MAXC], bigR;
 static const char *STAGES[5] = { "layout", "field", "mesh", "picture", "checks" };
@@ -317,8 +319,26 @@ static void shapes_read(LiveC *L, const WCHAR *path) {          /* the piece out
     }
     CloseHandle(f);
 }
-static void live_poll(void) {
-    int i; double t = now_unix();
+static double live_frac(const LiveC *L, double t);
+/* everything a building card draws from its LiveC, as one number: when it changes, the card needs a new frame
+   (GUICy's faster input path runs no frame on its own; BENCH.md "bbb_kit walk", 2026-11-28) */
+static unsigned live_sig(const LiveC *L, double t) {
+    unsigned h = 2166136261u; int k, d = 0;
+#define MIXI(v) do { unsigned x_ = (unsigned)(v); for (int b_ = 0; b_ < 4; b_++) { h = (h ^ (x_ & 0xff)) * 16777619u; x_ >>= 8; } } while (0)
+    MIXI(L->have);
+    if (L->have) {
+        for (k = 0; L->nt.stage[k] && k < 16; k++) MIXI(L->nt.stage[k]);
+        for (k = 0; k < L->nt.ntile; k++) d += L->nt.tdone[k];
+        MIXI(L->nt.pieces); MIXI(L->nt.steps_done); MIXI(L->nt.steps_total); MIXI(L->nt.threads); MIXI(L->nt.ntile); MIXI(d);
+        MIXI((int)(t - L->nt.t0));          /* "longer than usual: N s so far" */
+    }
+    MIXI(L->npoly); MIXI((unsigned)(size_t)L->plan); MIXI(L->nseg); MIXI((int)(L->shownLeft + 0.99));
+    { double f = live_frac(L, t); MIXI(f < 0 ? -1 : (int)(f * 400)); }          /* the progress bar, to a quarter of a percent */
+#undef MIXI
+    return h;
+}
+static int live_poll(void) {          /* 1 = a card's picture changed (redraw) */
+    int i, changed = 0; double t = now_unix();
     for (i = 0; i < ncell; i++) {
         Cell *c = &cells[i]; LiveC *L; LiveNote nt; WCHAR p[MAX_PATH]; int si;
         if (c->state != ST_BUILDING) continue;
@@ -331,7 +351,9 @@ static void live_poll(void) {
         if (nt.plan[0] && wcscmp(nt.plan, L->planPath)) { GpImage *im = load_copy(nt.plan, 520); if (im) { if (L->plan) GdipDisposeImage(L->plan); L->plan = im; WCOPY(L->planPath, nt.plan); } }
         if (!L->plan) { swprintf(p, MAX_PATH, L"%ls\\%hs_%d.txt.shapes", liveDir, c->seed, c->n); shapes_read(L, p); }
         if (L->expect > 0) { double left = L->expect - (t - nt.t0); if (left < 0) left = 0; if (left < L->shownLeft) L->shownLeft = left; }          /* never goes back up */
+        { unsigned sg = live_sig(L, t); if (sg != L->sig) { L->sig = sg; changed = 1; } }
     }
+    return changed;
 }
 static void live_text(const LiveC *L, WCHAR *b, int cap) {          /* what is being done, in words */
     const LiveNote *n = &L->nt; int done = 0, k;
@@ -421,7 +443,7 @@ static void capture(const WCHAR *path);
 static void on_line(int mode, const WCHAR *t) {
     WCHAR ev[24], path[MAX_PATH]; Cell *c; int i;
     (void)mode;
-    if (t[0] != L'{' || !jstr(t, L"ev", ev, 24)) { if (t[0]) logw(t); return; }          /* not a record: something the job said that is not a record (an error); keep it for Details */
+    if (t[0] != L'{' || !jstr(t, L"ev", ev, 24)) { if (t[0]) { logw(t); if (showDetails) redraw(); } return; }          /* not a record: something the job said that is not a record (an error); keep it for Details, shown at once when Details is open (BENCH.md "bbb_kit walk") */
     if (!wcscmp(ev, L"log")) { static WCHAR b[4000]; jstr(t, L"text", b, 4000); logw(b); if (showDetails) redraw(); return; }
     if (!wcscmp(ev, L"error")) { jstr(t, L"text", sub, 300); WCOPY(head, L"That did not work"); logw(sub); redraw(); return; }
     if (!wcscmp(ev, L"folder")) { jstr(t, L"folder", outFolder, MAX_PATH); return; }
@@ -1934,8 +1956,8 @@ static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l) {
         }
         else if (w == 1 && !busy && !in_front() && (!selftest || selftest == 6)) return 0;          /* the picked cards' animated outline: not behind another window */
         else if (w == 1 && !throttle_ok(1)) return 0;          /* the user, 2026-11-23 "it keeps locking up": see throttle_ok */
-        else if (w == 4) {          /* the animation timer redraws while building */
-            live_poll();
+        else if (w == 4) {          /* the build's progress notes: a redraw when a card's picture changed (BENCH.md "bbb_kit walk") */
+            if (live_poll()) redraw();
             if (selftest && GetEnvironmentVariableA("BBB_LIVE_SHOTS", NULL, 0)) {          /* a test: pictures of the three views while laying out, then while the height field is cut */
                 static int got[2]; int k, ph = -1, keep = lvView;
                 for (k = 0; k < ncell; k++) { LiveC *L = cells[k].lv; if (!L || !L->have) continue; if (!got[0] && L->npoly > 20 && !L->plan) ph = 0; else if (!got[1] && L->plan && !strcmp(L->nt.stage, "field") && L->nt.ntile) ph = 1; }
@@ -2171,6 +2193,27 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmdA, int show) {
                 {   FILE *tf; WCHAR p2[MAX_PATH]; swprintf(p2, MAX_PATH, L"%ls.hints.txt", stShot); tf = _wfopen(p2, L"w");
                     if (tf) { fprintf(tf, "%s %d hints shown; hMain %p (was %p), IsWindow %d" "\n", hMain == keep && IsWindow(hMain) ? "OK" : "FAIL", n, (void *)hMain, (void *)keep, IsWindow(hMain)); fclose(tf); } }
                 hMain = keep;
+            }
+            if (GetEnvironmentVariableA("BBB_TEST_REDRAWS", NULL, 0)) {          /* the two redraw requests GUICy's faster input path needs (2026-11-29) */
+                WCHAR q[MAX_PATH]; FILE *rf; LiveC L; double t = now_unix(); unsigned a, b; long r0; int keep = showDetails, ok = 1;
+                swprintf(q, MAX_PATH, L"%ls.redraws.txt", stShot); rf = _wfopen(q, L"w");
+                memset(&L, 0, sizeof L); L.shownLeft = 1e9; L.have = 1; memcpy(L.nt.stage, "layout", 7); L.nt.t0 = t - 2; L.nt.pieces = 5;
+                a = live_sig(&L, t); b = live_sig(&L, t);
+                if (rf) fprintf(rf, "%s live_sig: the same card, the same number\n", a == b ? "PASS" : "FAIL"); ok &= a == b;
+                L.nt.pieces = 6; b = live_sig(&L, t);
+                if (rf) fprintf(rf, "%s live_sig: one more piece laid out, a new number\n", a != b ? "PASS" : "FAIL"); ok &= a != b;
+                a = b; memcpy(L.nt.stage, "field", 6); L.nt.ntile = 4; b = live_sig(&L, t);
+                if (rf) fprintf(rf, "%s live_sig: the stage changed, a new number\n", a != b ? "PASS" : "FAIL"); ok &= a != b;
+                a = b; L.nt.tdone[2] = 1; b = live_sig(&L, t);
+                if (rf) fprintf(rf, "%s live_sig: a tile done, a new number\n", a != b ? "PASS" : "FAIL"); ok &= a != b;
+                a = b; L.expect = 30; L.shownLeft = 20; b = live_sig(&L, t); L.shownLeft = 19; a = live_sig(&L, t);
+                if (rf) fprintf(rf, "%s live_sig: the time left went down a second, a new number\n", a != b ? "PASS" : "FAIL"); ok &= a != b;
+                showDetails = 1; r0 = nRedraw; on_line(2, L"plain words from the job, not a record");
+                if (rf) fprintf(rf, "%s on_line: a plain line with Details open asks for a redraw\n", nRedraw > r0 ? "PASS" : "FAIL"); ok &= nRedraw > r0;
+                showDetails = 0; r0 = nRedraw; on_line(2, L"plain words again, Details closed");
+                if (rf) fprintf(rf, "%s on_line: a plain line with Details closed does not\n", nRedraw == r0 ? "PASS" : "FAIL"); ok &= nRedraw == r0;
+                showDetails = keep;
+                if (rf) { fprintf(rf, "%s\n", ok ? "ALL PASS" : "SOME FAIL"); fclose(rf); }
             }
             if (GetEnvironmentVariableA("BBB_TEST_HANG", NULL, 0)) { alog("test: the window thread sleeps 8 s"); Sleep(8000); alog("test: awake"); { MSG mm; DWORD te = GetTickCount() + 2500; while (GetTickCount() < te) { while (PeekMessageW(&mm, NULL, 0, 0, PM_REMOVE)) DispatchMessageW(&mm); Sleep(10); } } }          /* applog: the watchdog must see it */
             if (GetEnvironmentVariableA("BBB_TEST_CRASH", NULL, 0)) { volatile int *z = NULL; alog("test: a crash"); *z = 1; }
