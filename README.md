@@ -747,6 +747,7 @@ The old Python kit's own keys (the SolidCraft path, its merge and chamfer timing
 | `ground_grain` | true | Grain on the open ground and ground-like patches (mud, earth, sand ...), times the style strength. Water stays smooth, and objects keep their own tops (`grain_by_ground`: false grains every flat top) |
 | `organic_rocks` | true | Rocks shaped as real stone: rounded, chipped, layered or split, with chips and pits; about half lean |
 | `track_by_size` | false | Bigger bases get the bigger real track a place that size would have, still at true size: the 18 in tub track under 80 mm, a 2 ft line from 80 mm (mine), a 3 ft main line on heavier rail from 130 mm (every style). False: the same track on every size, as before |
+| `metal_whole` | false | A narrow piece of metal on the top (a rail, a pipe, a girder walk) is never cut in half by something else: a big piece in its way is cut back round it (by the whole track width where it stands high over a rail, like a doorway), a small loose one is taken away. False: the metal is cut round the other pieces, as before |
 | `side_picture` | true | A level side view of each picked base (`_side.png` beside its STL): the real edge and how tall things stand |
 | `file_name` | `{style}_{size}mm_{theme}_{seed}_{n}` | The picked files' names. Also `{date}`. Only letters, digits, - and _ are kept. `--name` wins |
 | `supports_join` | true | With supports on, the objects are joined into the base as one solid (Manifold), pieces in the air left out. false = each object its own shell. The window's Join switch wins |
