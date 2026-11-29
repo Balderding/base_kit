@@ -83,6 +83,8 @@ static int setup(const char *mode) {
     { const char *e = getenv("KIT_ROCKS"); ork_on = e && (!strcmp(e, "0") || !strcmp(e, "1")) ? e[0] == '1' : runner_cfg_bool("organic_rocks", 1); }          /* organic rocks (rocks3d.c) */
     { extern double kit_min_detail; const char *e = getenv("KIT_PRINTER"); const char *p = e && *e ? e : runner_cfg_str("printer", "fdm"); kit_min_detail = !_stricmp(p, "resin") ? 2.0 : 3.0; }          /* review N1: the smallest detail kept, by printer */
     { extern double kit_strength; const char *e = getenv("KIT_STRENGTH"); double v = e && *e ? strtod(e, NULL) : runner_cfg_num("style_strength", 1.0); kit_strength = v >= 0.25 && v <= 2.5 ? v : 1.0; }          /* style strength (plan B step 5): rock relief, crack depth */
+    { extern int cp_metal_whole; const char *e = getenv("KIT_METAL_WHOLE"); cp_metal_whole = e && (!strcmp(e, "0") || !strcmp(e, "1")) ? e[0] == '1' : runner_cfg_bool("metal_whole", 0); }          /* nothing comes up through a metal piece (compose.c metal_whole) */
+    { extern int kit_track_by_size; const char *e = getenv("KIT_TRACK_BY_SIZE"); kit_track_by_size = e && (!strcmp(e, "0") || !strcmp(e, "1")) ? e[0] == '1' : runner_cfg_bool("track_by_size", 0); }          /* bigger real track on bigger bases (compose.c trk_of); off until the user has seen the sheet */
     if (ork_on) { bc_organic_kind = ork_kind; bc_organic_take = ork_take; }
     ly_config(runner_cfg_bool("random_mix", 1), cfg_scenes(), runner_cfg_bool("outcrop_cracks", 0));
     kinds_init();

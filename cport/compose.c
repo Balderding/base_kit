@@ -929,6 +929,87 @@ static void track_clear(Sc *sc, Op **old, int nold) {
     clear_cuts(sc, strip);
     (void)w;
 }
+static FILE *mw_log(void) { static FILE *f; static int tried; const char *e; if (!tried) { tried = 1; e = getenv("KIT_METAL_LOG"); if (e && *e) f = fopen(e, "a"); if (f) setvbuf(f, NULL, _IONBF, 0); } return f; }          /* KIT_METAL_LOG=<file>: the metal check's notes */
+/* metal stays whole (2026-11-29, the user: "if a piece of metal is on the top of the base it shouldn't be cut in half by
+   something else"): a metal piece standing on the ground (a rail, a pipe, a plate, a girder) may be stood on or lie under
+   something, but nothing may come up through its top. lay_up lays a metal layer whole (not cut round the big pieces any
+   more); then, last of all, what comes up through a narrow metal piece (under 3 mm across: a rail, a pipe, a bar, a chain;
+   a wide deck or plate is only lain on) gives way:
+   - the subject, an outcrop, the rim backdrop or a big piece the layout laid (25 mm2 or more) is cut back round it (round the
+     whole track's width when it is a track's rail and the piece is tall: the line runs in through a doorway);
+   - any other detail (a loose beam, a rock, a crate) is taken away whole: every piece of that detail;
+   - a small loose metal detail (an axe, a brazier) against the subject or a big piece gives way itself: it is taken away;
+   - metal crossing metal (pipes over pipes, a rail over a pipe) is a junction and stays; pieces of the same detail are left
+     alone, and so is the cart standing on its rails.
+   settings "metal_whole" (pipeline.c); KIT_METAL_LOG=<file> appends a line for each piece that gave way. */
+int cp_metal_whole = 0;
+static int is_metal(const Kind *k) {
+    static const char *const M[] = { "iron", "metal", "rail", "pipe", "plate", "hullplate", "hull", "obmetal", "brass", "gold", "tin", "chain", "girder", "wire", "gauge", "ashpipe", "ashscrap", "ashhull", "oxide", "rust", "trap", NULL };
+    int i; if (!k || !k->s) return 0;
+    for (i = 0; M[i]; i++) if (!strcmp(k->s, M[i])) return 1;
+    return 0;
+}
+static double op_area(const Op *o) { double a = 0; int j; for (j = 0; j < o->polys.n; j++) a += area(o->polys.v[j]); return a; }
+static int mw_keeper(const Op *o) {          /* cut back round the metal, not taken away */
+    const char *f = o->fname;
+    if (o->feat <= 0 || !f) return op_area(o) >= 25.0;          /* the layout's own: a big piece stays (cut back), a small one goes */
+    return !strcmp(f, "subject") || !strcmp(f, "feature") || !strncmp(f, "outcrop", 7) || !strcmp(f, "rim backdrop");
+}
+static int mw_narrow(const Op *m) { int j; for (j = 0; j < m->polys.n; j++) if (!E(g_buf(m->polys.v[j], -1.5))) return 0; return 1; }          /* under 3 mm across everywhere */
+static void mw_dump(Sc *sc, const char *when) {          /* KIT_METAL_LOG: every metal piece on the ground (diagnosis) */
+    Scene *s = sc->s; int i, j; double bb[4]; FILE *f = mw_log(); if (!f) return;
+    for (i = 0; i < s->ops.n; i++) { Op *o = s->ops.v[i]; double lo[2] = { 1e9, 1e9 }, hi[2] = { -1e9, -1e9 }, ar = 0;
+        if (!is_metal(o->kind)) continue;
+        for (j = 0; j < o->polys.n; j++) { g_bounds(o->polys.v[j], bb); lo[0] = pmin(lo[0], bb[0]); lo[1] = pmin(lo[1], bb[1]); hi[0] = pmax(hi[0], bb[2]); hi[1] = pmax(hi[1], bb[3]); ar += area(o->polys.v[j]); }
+        fprintf(f, "%s: op %d '%s' feat %d %s z %.2f-%.2f polys %d area %.2f box %.1f,%.1f-%.1f,%.1f\n", when, i, o->fname ? o->fname : "-", o->feat, o->kind->s, o->n[0].v, op_top(o), o->polys.n, ar, lo[0], lo[1], hi[0], hi[1]); }
+}
+static void metal_whole(Sc *sc) {
+    Scene *s = sc->s; int i, a, j, b, nb = 0, *bad, ncut = 0; FILE *lg = mw_log(); double ba[4], bb[4]; OpList keep = { 0 }; char *gone;
+    Geo *onpath = sc->pathg && !E(sc->pathg) ? g_buf(sc->pathg, 0.6) : NULL, *strip = onpath ? g_buf(sc->pathg, 0.2) : NULL;
+    mw_dump(sc, "end");
+    if (!s->ops.n) return;
+    bad = (int *)LM(sizeof(int) * (size_t)(s->ops.n + 1)); gone = (char *)LM((size_t)s->ops.n + 1); memset(gone, 0, (size_t)s->ops.n + 1);
+    for (i = 0; i < s->ops.n; i++) {
+        Op *m = s->ops.v[i]; double mtop; int rail = 0; Geo *mg;
+        if (gone[i] || !is_metal(m->kind) || op_ground(s, m) || !m->polys.n || m->n[0].v > SC.H + 0.3) continue;          /* on the top of the base */
+        mtop = op_top(m); if (mtop <= SC.H + 0.1 || !mw_narrow(m)) continue;
+        if (onpath) { rail = 1; for (j = 0; j < m->polys.n && rail; j++) if (!g_contains(onpath, m->polys.v[j])) rail = 0; }
+        mg = NULL;
+        for (a = 0; a < s->ops.n; a++) {
+            Op *o = s->ops.v[a]; int hit = 0;
+            if (a == i || gone[a] || !o->kind || op_ground(s, o) || is_metal(o->kind) || (m->feat > 0 && o->feat == m->feat)) continue;
+            if (o->fname && !strcmp(o->fname, "cart on track")) continue;
+            if (o->n[0].v >= mtop - 0.15 || op_top(o) <= mtop + 0.05) continue;          /* stands on it, or stays under its top */
+            for (j = 0; j < o->polys.n && !hit; j++) { g_bounds(o->polys.v[j], ba);
+                for (b = 0; b < m->polys.n && !hit; b++) { g_bounds(m->polys.v[b], bb);
+                    if (ba[2] < bb[0] || bb[2] < ba[0] || ba[3] < bb[1] || bb[3] < ba[1]) continue;
+                    { Geo *x = LIn(o->polys.v[j], m->polys.v[b]); if (x && !g_isempty(x) && area(x) > 0.1) hit = 1; }
+                } }
+            if (!hit) continue;
+            if (m->feat > 0 && !mw_keeper(m) && mw_keeper(o)) {          /* a small loose metal detail against the subject or a big piece: it goes */
+                int k; if (lg) fprintf(lg, "metal_whole: took '%s' (%s) against '%s' (%s)\n", m->fname ? m->fname : "-", m->kind->s, o->fname ? o->fname : "-", o->kind->s);
+                for (k = 0; k < nb; k++) if (bad[k] == m->feat) break;
+                if (k == nb) bad[nb++] = m->feat;
+                gone[i] = 1; break;
+            }
+            if (mw_keeper(o) && strcmp(o->kind->s, "rockc")) {          /* cut back round it (a chamfered rock's stand-in goes, below) */
+                GeoList ps = { 0 }; Geo *cut; int q, z;
+                if (!mg) { GeoList *ml = LL(); for (q = 0; q < m->polys.n; q++) gl_push(ml, m->polys.v[q]); mg = g_buf(U(ml), 0.25); }
+                cut = rail && strip && op_top(o) > mtop + 1.5 ? strip : mg;
+                for (q = 0; q < o->polys.n; q++) { GeoList *xs = g_polys(g_diff(o->polys.v[q], cut)); for (z = 0; z < xs->n; z++) if (area(xs->v[z]) > 0.3 && g_wide(xs->v[z], SC.MINW)) gl_push(&ps, xs->v[z]); }
+                if (lg) fprintf(lg, "metal_whole: cut back '%s' (%s, %.2f-%.2f) round '%s' (%s, top %.2f)%s\n", o->fname ? o->fname : "-", o->kind->s, o->n[0].v, op_top(o), m->fname ? m->fname : "-", m->kind->s, mtop, cut == strip ? " by the track's width" : "");
+                if (ps.n) { Op *n = op_like(o, &ps); op_unref(o); s->ops.v[a] = n; } else gone[a] = 1;
+                gl_free(&ps); ncut++; continue;
+            }
+            if (lg) fprintf(lg, "metal_whole: took '%s' (%s, %.2f-%.2f) through '%s' (%s, top %.2f)\n", o->fname ? o->fname : "-", o->kind->s, o->n[0].v, op_top(o), m->fname ? m->fname : "-", m->kind->s, mtop);
+            if (o->feat > 0 && !mw_keeper(o)) { int k; for (k = 0; k < nb; k++) if (bad[k] == o->feat) break; if (k == nb) bad[nb++] = o->feat; }
+            gone[a] = 1;
+        }
+    }
+    for (i = 0; i < s->ops.n; i++) { Op *o = s->ops.v[i]; int k; if (!gone[i] && o->feat > 0) for (k = 0; k < nb; k++) if (bad[k] == o->feat) { gone[i] = 1; break; } }
+    for (i = 0; i < s->ops.n; i++) { if (!gone[i]) { ol_push_own(&keep, s->ops.v[i]); continue; } chops_of(sc, s->ops.v[i], 0, 0, 1); op_unref(s->ops.v[i]); }
+    free(s->ops.v); s->ops = keep; (void)ncut;
+}
 static void drop_tall_in(Sc *sc, Geo *space, int box, double hx, double hy, double rad) {
     Scene *s = sc->s; int i, j, k, nb = 0, cap = 0, *bad = NULL; OpList keep = { 0 }; Geo *pb = sc->pathg && !E(sc->pathg) ? g_buf(sc->pathg, 0.6) : NULL;
     for (i = 0; i < s->ops.n; i++) {
@@ -1250,7 +1331,7 @@ static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /*
 typedef struct { Geo *g; double h; const char *k; } UpL;
 static int wide_d(Geo *q) { return g_wide(q, SC.MINW); }
 static Geo *lay_up(Sc *sc, const UpL *in, int nin, int loose) {          /* lay_up(sc, layers, loose) */
-    Scene *s = sc->s; UpL L[8]; int n = 0, i, j, k; GeoList *l = LL(), *bigs = LL(); Geo *foot, *ob; SmPlate *pl = NULL; int npl = 0;
+    Scene *s = sc->s; UpL L[8]; int n = 0, i, j, k; GeoList *l = LL(), *bigs = LL(); Geo *foot, *ob, *foot_all; SmPlate *pl = NULL; int npl = 0;
     for (i = 0; i < nin; i++) {
         if (!in[i].g || E(in[i].g)) continue;
         L[n].g = LIn(in[i].g, sc->wide); L[n].h = in[i].h;
@@ -1264,13 +1345,21 @@ static Geo *lay_up(Sc *sc, const UpL *in, int nin, int loose) {          /* lay_
     for (i = 0; i < bigs->n; i++) if (intersects(bigs->v[i], foot)) gl_push(l, bigs->v[i]);
     if (sc->core) gl_push(l, sc->core);
     ob = U(l);
+    foot_all = foot;          /* metal_whole: a metal layer is laid whole, over the big pieces too (metal_whole cuts them back round it at the end) */
     if (!E(ob)) foot = g_diff(foot, g_buf(ob, 0.35));
-    if (E(foot)) return foot;
+    if (E(foot) && !cp_metal_whole) return foot;
     if (terr(s)) R_(sm_clear_terrain(s, g_buf(foot, 0.5)));
     R_(sm_clear_small(s, g_buf(foot, 0.15))); R_(pl_evict(s, foot));
     if (!terr(s)) R_(sm_plates(s, &pl, &npl));
     for (i = 0; i < n; i++) {
-        Geo *g = LIn(L[i].g, foot), *rest; Kind *kind = L[i].k ? kind_str(L[i].k) : NULL; GeoList *ps = LL();
+        Kind *kind = L[i].k ? kind_str(L[i].k) : NULL; int mw = cp_metal_whole && is_metal(kind); Geo *g = mw ? L[i].g : LIn(L[i].g, foot), *rest; GeoList *ps = LL();
+        if (mw && terr(s)) R_(sm_clear_terrain(s, g_buf(g, 0.5)));          /* metal_whole: the ground under it levelled, so it lies whole and flat (on raised ground it was cut into steps) */
+        if (mw && !terr(s)) {          /* metal_whole: the metal laid whole, flat on the ground, over the big pieces too (not stepped up onto boards and plates, which left it in pieces); metal_whole cuts back what comes up through it */
+            GeoList *qs = g_polys(g), *all = LL(); Num top;
+            for (k = 0; k < qs->n; k++) if (area(qs->v[k]) > 0.02) gl_push(all, qs->v[k]);
+            if (all->n) R_(pl_up(s, all, num_f(H_), num_f(L[i].h), kind, &top));
+            continue;
+        }
         if (terr(s)) {
             GeoList *qs = g_polys(g), *flat = LL(), *rs = LL();
             for (j = 0; j < qs->n; j++) { Num lo, hi; R_(T_zr(s, qs->v[j], &lo, &hi)); if (lo.v == H_ && hi.v == H_) gl_push(flat, qs->v[j]); }
@@ -1360,8 +1449,15 @@ static Geo *P_trail(Sc *sc, Geo *line, PyRandom *rng) {
    600 mm track on 20 lb/yd rail (ASCE 20 / BS 20M: 66.7 mm high, foot 56-67, head 31-34), sleepers 1.2 x 0.15 m every 0.64 m.
    Sleepers about 2 x gauge long, half in the ballast. Rails at least the 0.88 mm that prints. */
 typedef struct { double sp, sw, sl, sh, ro, rw, rh, hw, rmin; } Trk;          /* rmin: the tightest curve, m (a mine line about 6 m, a 600 mm line about 10 m) */
+/* settings "track_by_size" (default false until the user has seen the sheet; pipeline.c sets it): bigger bases get the bigger
+   real track a place that size would have, still at true size. The 18 in tub track stays at the face (bases under 80 mm);
+   from 80 mm a mine gets the 600 mm (2 ft) line; from 130 mm every style gets a 3 ft (914 mm) main haulage line on 30 lb/yd
+   rail (ASCE 30: 79 mm high, head 42 mm), sleepers 1.83 x 0.15 m every 0.6 m, curves no tighter than about 15 m. */
+int kit_track_by_size = 0;
 static Trk trk_of(const Sc *sc) {
     Trk t; int mine = sc->style && !strcmp(sc->style, "mine");
+    if (kit_track_by_size && SC.base_mm >= 130) { t.sp = 10.7; t.sw = 2.7; t.sl = 32.7; t.sh = 1.0; t.ro = 8.5; t.rw = 1.2; t.rh = 1.4; t.hw = 16.9; t.rmin = 15.0; return t; }          /* gauge 16.3 mm */
+    if (kit_track_by_size && SC.base_mm >= 80) mine = 0;          /* the 600 mm line below */
     if (mine) { t.sp = 10.7; t.sw = 2.0; t.sl = 16.1; t.sh = 0.8; t.ro = 4.3; t.rw = 0.9; t.rh = 0.9; t.hw = 8.6; t.rmin = 6.0; }          /* gauge 8.2 mm between the rails */
     else { t.sp = 11.5; t.sw = 2.7; t.sl = 21.4; t.sh = 1.0; t.ro = 5.4; t.rw = 1.1; t.rh = 1.2; t.hw = 11.0; t.rmin = 10.0; }          /* gauge 10.7 mm */
     return t;
@@ -2344,7 +2440,7 @@ static int lay_scene(Sc *sc, KVal *plan, int small, int force) {          /* lay
         const char *sn = KS_(KG(plan, "subject"), "name"); double kt = (strstr(sn, "track") || strstr(sn, "rail")) ? 1.6 : 1.0;          /* a mine track: ~0.6 m gauge, 1.1 m sleepers, 18-20 mm across at 1:56 (the classic one is drawn narrow) */
         if (!place_subject(sc, plan, small, force)) return 0;
         grow_since(sc, b0, c0, k * kt);
-        b0 = snap(s); c0 = s->chops.n; { KVal *pth = KG(plan, "path"); const char *pk = pth ? KS_(pth, "kind") : ""; Op **was = NULL; int nwas = s->ops.n; if (!strcmp(pk, "track") && ft_obj_scale() > 0) { was = (Op **)malloc(sizeof(Op *) * (size_t)(nwas ? nwas : 1)); memcpy(was, s->ops.v, sizeof(Op *) * (size_t)nwas); { int q; for (q = 0; q < nwas; q++) op_ref(was[q]); } } lay_path(sc, plan); if (strcmp(pk, "track")) grow_since(sc, b0, c0, k); else if (was) track_clear(sc, was, nwas); if (was) { int q; for (q = 0; q < nwas; q++) op_unref(was[q]); } free(was); }          /* (held while the track is laid: a freed old op cannot lend its address to a new one) */          /* a track is drawn at its real size by P_track; the other paths grown */
+        b0 = snap(s); c0 = s->chops.n; { KVal *pth = KG(plan, "path"); const char *pk = pth ? KS_(pth, "kind") : ""; Op **was = NULL; int nwas = s->ops.n; if (!strcmp(pk, "track") && ft_obj_scale() > 0) { was = (Op **)malloc(sizeof(Op *) * (size_t)(nwas ? nwas : 1)); memcpy(was, s->ops.v, sizeof(Op *) * (size_t)nwas); { int q; for (q = 0; q < nwas; q++) op_ref(was[q]); } } lay_path(sc, plan); mw_dump(sc, "after lay_path"); if (strcmp(pk, "track")) grow_since(sc, b0, c0, k); else if (was) track_clear(sc, was, nwas); if (was) { int q; for (q = 0; q < nwas; q++) op_unref(was[q]); } free(was); }          /* (held while the track is laid: a freed old op cannot lend its address to a new one) */          /* a track is drawn at its real size by P_track; the other paths grown */
     }
     hold_yard(sc, plan);
     return 1;
@@ -2627,6 +2723,7 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
         a.marks_only = 0; a.cracks = 1; if (cp_try(nb_, &a) < 0) cp_log(sc, "no_bare"); thr_ph_mark("no_bare (grid)");
         if (cp_small_cap) small_cap(sc);          /* G1 part 2: the small-base cap (off by default) */
         if (cp_feet_pad && cp_msp) feet_pad(sc, pad_shape(sc));          /* G2: the feet pad, last, after every fill (off by default) */
+        if (cp_metal_whole) metal_whole(sc);          /* nothing comes up through a metal piece's top (a rail cut in half) */
     }
     thr_ph_mark("caps + pad");
     free(late.v);
