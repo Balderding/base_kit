@@ -1,7 +1,7 @@
 @echo off
 rem build_geos.cmd: GEOS 3.14.1 (%TOOLS%\geos-src, see cport\tools.cmd) as static libraries for the C port, so bbb_kit.exe needs no
 rem geos_c.dll. Output: cport\geos_static\lib\libgeos_c.a + libgeos.a, headers in cport\geos_static\include.
-rem Steps: patch_geos.py copies the source to work\cscene\geosstatic\src-msvc and swaps in msvc_stl.h (MSVC's
+rem Steps: patch_geos.c (compiled here first) copies the source to work\cscene\geosstatic\src-msvc and swaps in msvc_stl.h (MSVC's
 rem std::sort, std::hash and unordered_map order), then CMake + Ninja build it in work\cscene\geosstatic\build-msvc.
 rem
 rem Same numbers as shapely's geos_c.dll (built by MSVC, /O2 /fp:precise, doubles in SSE2):
@@ -17,7 +17,8 @@ set SRC=%~dp0..\..\work\cscene\geosstatic\src-msvc
 set OUT=%~dp0
 set BLD=%~dp0..\..\work\cscene\geosstatic\build-msvc
 if not exist %BLD% mkdir %BLD%
-"%PYTHON%" -I "%~dp0patch_geos.py" %ORIG% %SRC% > %BLD%\..\patch_log.txt || exit /b 1
+clang --target=x86_64-w64-windows-gnu --sysroot=%TOOLSF%/gcc/mingw64 -O2 -fuse-ld=lld "%~dp0patch_geos.c" -o %BLD%\..\patch_geos.exe || exit /b 1
+%BLD%\..\patch_geos.exe %ORIG% %SRC% "%~dp0." > %BLD%\..\patch_log.txt || exit /b 1
 set FPFL=-ffp-contract=off -fno-fast-math -fno-builtin-sin -fno-builtin-cos -fno-builtin-atan2 -fno-builtin-pow -fno-builtin-log -fno-builtin-log10 -fno-builtin-exp2 -fno-builtin-exp
 set CXXFL=--target=x86_64-w64-windows-gnu --sysroot=%TOOLSF%/gcc/mingw64 %FPFL%
 "%GCCBIN%\cmake.exe" -S %SRC% -B %BLD% -G Ninja -DCMAKE_MAKE_PROGRAM=%GCCBIN%/ninja.exe ^

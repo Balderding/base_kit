@@ -27,5 +27,5 @@ GEOS is linked into `bbb_kit.exe` as a static library. The LGPL lets you change 
 with the kit. Everything you need to do that is public:
 - the kit's whole source, in this repository (`cport\`, `gui\`);
 - the GEOS 3.14.1 source from libgeos.org, and the small change the kit makes before building it
-  (`cport\geos_static\patch_geos.py`, `cport\geos_static\msvc_stl.h`);
+  (`cport\geos_static\patch_geos.c`, `cport\geos_static\msvc_stl.h`);
 - the build steps: `cport\geos_static\build_geos.cmd` builds GEOS, then `gui\build.cmd` links the exe with it.
