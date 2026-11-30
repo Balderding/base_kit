@@ -496,14 +496,14 @@ STL files; `bbb_kit.exe --tool gallery` makes a fresh set).
 <!-- EXAMPLES -->
 | Size | | |
 |---|---|---|
-| **30 mm** | ![swamp 30 mm](examples/030mm_1_swamp.png)<br>swamp: "sunken shrine" | ![highland 30 mm](examples/030mm_2_highland.png)<br>highland: "standing stones" |
-| **40 mm** | ![graveyard 40 mm](examples/040mm_1_graveyard.png)<br>graveyard: "fresh grave" | ![forest 40 mm](examples/040mm_2_forest.png)<br>forest: "bear den" |
-| **50 mm** | ![urban 50 mm](examples/050mm_1_urban.png)<br>urban: "barricade" | ![coast 50 mm](examples/050mm_2_coast.png)<br>coast: "whale bones" |
-| **60 mm** | ![sundered 60 mm](examples/060mm_1_sundered.png)<br>sundered: "barricaded doorway" | ![temple 60 mm](examples/060mm_2_temple.png)<br>temple: "high altar" |
-| **80 mm** | ![infestation 80 mm](examples/080mm_1_infestation.png)<br>infestation: "egg chamber" | ![dungeon 80 mm](examples/080mm_2_dungeon.png)<br>dungeon: "summoning circle" |
-| **100 mm** | ![frontier 100 mm](examples/100mm_1_frontier.png)<br>frontier: "broken wagon" | ![trederra 100 mm](examples/100mm_2_trederra.png)<br>trederra: "field graves" |
-| **130 mm** | ![fortress 130 mm](examples/130mm_1_fortress.png)<br>fortress: "koi pond" | ![cynder 130 mm](examples/130mm_2_cynder.png)<br>cynder: "lava vent" |
-| **160 mm** | ![mine 160 mm](examples/160mm_1_mine.png)<br>mine: "tunnel mouth" | ![badlands 160 mm](examples/160mm_2_badlands.png)<br>badlands: "carcass in the wash" |
+| **30 mm** | ![infestation 30 mm](examples/030mm_1_infestation.png)<br>infestation: "acid pool" | ![obelis 30 mm](examples/030mm_2_obelis.png)<br>obelis: "tomb gate" |
+| **40 mm** | ![beast 40 mm](examples/040mm_1_beast.png)<br>beast: "swallowed wreck" | ![thornwild 40 mm](examples/040mm_2_thornwild.png)<br>thornwild: "root tangle" |
+| **50 mm** | ![swamp 50 mm](examples/050mm_1_swamp.png)<br>swamp: "hunters hide" | ![sundered 50 mm](examples/050mm_2_sundered.png)<br>sundered: "statue toppled in the square" |
+| **60 mm** | ![blight 60 mm](examples/060mm_1_blight.png)<br>blight: "rift in the ground" | ![urban 60 mm](examples/060mm_2_urban.png)<br>urban: "collapsed shopfront" |
+| **80 mm** | ![graveyard 80 mm](examples/080mm_1_graveyard.png)<br>graveyard: "hanging tree" | ![highland 80 mm](examples/080mm_2_highland.png)<br>highland: "ruined tower" |
+| **100 mm** | ![mine 100 mm](examples/100mm_1_mine.png)<br>mine: "ore siding" | ![targa 100 mm](examples/100mm_2_targa.png)<br>targa: "hall of pillars" |
+| **130 mm** | ![ferrum 130 mm](examples/130mm_1_ferrum.png)<br>ferrum: "vent stack" | ![temple 130 mm](examples/130mm_2_temple.png)<br>temple: "fallen idol" |
+| **160 mm** | ![coast 160 mm](examples/160mm_1_coast.png)<br>coast: "jetty" | ![forest 160 mm](examples/160mm_2_forest.png)<br>forest: "fallen giant" |
 <!-- /EXAMPLES -->
 
 **Every base is one place.** A base is not a pile of objects: it has a subject (a mine shaft, a wreck, a shrine), a
