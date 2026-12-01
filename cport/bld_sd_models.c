@@ -1105,6 +1105,87 @@ static const MRow ROWS[] = {
     {"obelis", "m_femur", "polyy-bones/obj/bone_29_femur.obj", "bone", 2.484, 2.916, "l", "debris", 0.0, 0.1, 0.22, 0.0, 0, 0, {}},          /* skulls and bones in every style (user, 2026-11-20) */
     {"obelis", "m_bone_heap", "polyy-bones/obj/bone_37_heap.obj", "bone", 3.864, 4.536, "s", "debris", 0.0, 0.3, 0.22, 0.0, 0, 0, {}},          /* skulls and bones in every style (user, 2026-11-20) */
 /* IMPORT 2026-11-20 END */
+/* IMPORT 2026-12-01: CC0 models for the six styles with the fewest (obelis, infestation, thornwild, ashveil, blight,
+   ferrum), each made real size in metres (6 mm a metre classic, made true x3; real sizes in features.c) and thinned to about 4000 triangles at most */
+    {"obelis", "m_obelisk", "cc0-more/obj/obelisk.obj", "headstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* obelisk, 2.6 m (CC0, 2026-12-01); reduced 11673 -> 3052 tris */
+    {"obelis", "m_stone_sarcophagus", "cc0-more/obj/sarcophagus.obj", "headstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* sarcophagus, 2.2 m (CC0, 2026-12-01); reduced 19100 -> 3207 tris */
+    {"obelis", "m_tomb", "cc0-more/obj/tomb.obj", "headstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* tomb, 4 m (CC0, 2026-12-01); reduced 24650 -> 3508 tris */
+    {"obelis", "m_tombstone", "cc0-more/obj/tombstone.obj", "headstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* tombstone, 1.4 m (CC0, 2026-12-01); reduced 11283 -> 3804 tris */
+    {"obelis", "m_broken_column_stump", "cc0-more/obj/broken_column_stump.obj", "sandstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* broken column stump, 1.6 m (CC0, 2026-12-01); reduced 18580 -> 2680 tris */
+    {"obelis", "m_broken_pillar", "cc0-more/obj/broken_pillar.obj", "sandstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* broken dungeon pillar, 1.8 m (CC0, 2026-12-01) */
+    {"obelis", "m_fallen_column", "cc0-more/obj/fallen_column.obj", "sandstone", 5.52, 6.48, "s", "debris", 0.0, 0.3, 0.22, 0.0, 0, 0, {}},          /* fallen column segments, 3 m (CC0, 2026-12-01); reduced 19580 -> 3720 tris */
+    {"obelis", "m_papyrus_column", "cc0-more/obj/papyrus_column.obj", "sandstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* egyptian papyrus column, 3 m (CC0, 2026-12-01); reduced 17516 -> 3875 tris */
+    {"obelis", "m_classical_column", "cc0-more/obj/classical_column.obj", "sandstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* classical column, 3 m (CC0, 2026-12-01); reduced 5592 -> 3904 tris */
+    {"obelis", "m_corinthian_column", "cc0-more/obj/corinthian_column.obj", "sandstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* corinthian column, 3 m (CC0, 2026-12-01); reduced 19692 -> 2777 tris */
+    {"obelis", "m_stone_pillar", "cc0-more/obj/stone_pillar.obj", "sandstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* stone pillar, 2.2 m (CC0, 2026-12-01); reduced 14976 -> 3222 tris */
+    {"obelis", "m_sandstone_pillar", "cc0-more/obj/sandstone_pillar.obj", "sandstone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* modular sandstone pillar, 3 m (CC0, 2026-12-01) */
+    {"obelis", "m_gargoyle", "cc0-more/obj/gargoyle.obj", "rock", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* gargoyle statue, 1.2 m (CC0, 2026-12-01); reduced 11872 -> 3628 tris */
+    {"infestation", "m_egg_crystals", "cc0-more/obj/egg_crystals.obj", "chitin", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* alien egg, 0.9 m (CC0, 2026-12-01); reduced 11232 -> 4063 tris */
+    {"infestation", "m_scaled_egg", "cc0-more/obj/scaled_egg.obj", "carapace", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* dragon egg, 0.8 m (CC0, 2026-12-01); reduced 11672 -> 6136 tris */
+    {"infestation", "m_bone_pile", "cc0-more/obj/bone_pile.obj", "bone", 5.52, 6.48, "s", "debris", 0.0, 0.3, 0.22, 0.0, 0, 0, {}},          /* bone pile, 1.6 m (CC0, 2026-12-01); reduced 18112 -> 3857 tris */
+    {"infestation", "m_skull_pile", "cc0-more/obj/skull_pile.obj", "bone", 5.52, 6.48, "s", "debris", 0.0, 0.3, 0.22, 0.0, 0, 0, {}},          /* skull pile, 1.2 m (CC0, 2026-12-01); reduced 19292 -> 3192 tris */
+    {"infestation", "m_skull_low", "cc0-more/obj/skull_low.obj", "bone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* low poly human skull, 0.22 m (CC0, 2026-12-01) */
+    {"infestation", "m_deer_skull", "cc0-more/obj/deer_skull.obj", "bone", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* deer skull, 0.5 m (CC0, 2026-12-01); reduced 675496 -> 3944 tris */
+    {"infestation", "m_spiked_barricade", "cc0-more/obj/spiked_barricade.obj", "chitin", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* spiked barricade, 2 m (CC0, 2026-12-01); reduced 19816 -> 3251 tris */
+    {"infestation", "m_spiny_shell", "cc0-more/obj/spiny_shell.obj", "shell", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* lambis shell, 0.3 m (CC0, 2026-12-01); reduced 12498 -> 3750 tris */
+    {"thornwild", "m_stump_roots", "cc0-more/obj/stump_roots.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* tree stump 02, 1.2 m (CC0, 2026-12-01); reduced 62345 -> 3056 tris */
+    {"thornwild", "m_tree_stump", "cc0-more/obj/tree_stump.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* tree stump, 0.8 m (CC0, 2026-12-01); reduced 8264 -> 2946 tris */
+    {"thornwild", "m_root_cluster", "cc0-more/obj/root_cluster.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* root cluster 01, 2 m (CC0, 2026-12-01); reduced 225261 -> 3878 tris */
+    {"thornwild", "m_root_cluster_b", "cc0-more/obj/root_cluster_b.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* root cluster 02, 2 m (CC0, 2026-12-01); reduced 339641 -> 3917 tris */
+    {"thornwild", "m_pine_roots", "cc0-more/obj/pine_roots.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* pine roots, 1.8 m (CC0, 2026-12-01); reduced 162693 -> 3225 tris */
+    {"thornwild", "m_dead_branch", "cc0-more/obj/dead_branch.obj", "log", 5.52, 6.48, "s", "debris", 0.0, 0.3, 0.22, 0.0, 0, 0, {}},          /* dead quiver branch 01, 1.6 m (CC0, 2026-12-01); reduced 14834 -> 3853 tris */
+    {"thornwild", "m_dead_branch_b", "cc0-more/obj/dead_branch_b.obj", "log", 5.52, 6.48, "s", "debris", 0.0, 0.3, 0.22, 0.0, 0, 0, {}},          /* dead quiver branch 02, 1.4 m (CC0, 2026-12-01); reduced 14386 -> 2682 tris */
+    {"thornwild", "m_fallen_log", "cc0-more/obj/fallen_log.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* fallen log, 2.5 m (CC0, 2026-12-01); reduced 9420 -> 3101 tris */
+    {"thornwild", "m_forest_mushrooms", "cc0-more/obj/forest_mushrooms.obj", "shroom", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* forest mushrooms, 0.5 m (CC0, 2026-12-01); reduced 6168 -> 3531 tris */
+    {"thornwild", "m_mushroom_ring", "cc0-more/obj/mushroom_ring.obj", "shroom", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* glowing mushrooms, 0.8 m (CC0, 2026-12-01); reduced 11304 -> 3586 tris */
+    {"thornwild", "m_mushroom_log", "cc0-more/obj/mushroom_log.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* glowing mushroom log, 1.5 m (CC0, 2026-12-01); reduced 12320 -> 3275 tris */
+    {"thornwild", "m_mushroom_basket", "cc0-more/obj/mushroom_basket.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* edible mushrooms, 0.6 m (CC0, 2026-12-01); reduced 19733 -> 4337 tris */
+    {"ashveil", "m_wooden_barrel", "cc0-more/obj/wooden_barrel.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* wooden barrel, 0.9 m (CC0, 2026-12-01); reduced 19856 -> 4435 tris */
+    {"ashveil", "m_drum_pallet", "cc0-more/obj/drum_pallet.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* barrel stack, 1.6 m (CC0, 2026-12-01); reduced 19508 -> 3561 tris */
+    {"ashveil", "m_plank_bundle", "cc0-more/obj/plank_bundle.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* wood planks bundle, 2.5 m (CC0, 2026-12-01); reduced 11740 -> 3565 tris */
+    {"ashveil", "m_plank_bridge", "cc0-more/obj/plank_bridge.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* plank bridge segment, 3 m (CC0, 2026-12-01); reduced 17052 -> 3097 tris */
+    {"ashveil", "m_market_cart", "cc0-more/obj/market_cart.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* market cart, 3 m (CC0, 2026-12-01); reduced 19302 -> 3762 tris */
+    {"ashveil", "m_horse_cart", "cc0-more/obj/horse_cart.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* horse cart, 3.5 m (CC0, 2026-12-01); reduced 15232 -> 3315 tris */
+    {"ashveil", "m_mine_cart", "cc0-more/obj/mine_cart.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* mine cart, 2 m (CC0, 2026-12-01); reduced 8356 -> 3679 tris */
+    {"ashveil", "m_beam_stack", "cc0-more/obj/beam_stack.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* steel beam stack, 4 m (CC0, 2026-12-01); reduced 11268 -> 3857 tris */
+    {"ashveil", "m_ruin_corner", "cc0-more/obj/ruin_corner.obj", "rock", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* ruin wall corner, 2.5 m (CC0, 2026-12-01); reduced 18068 -> 3249 tris */
+    {"ashveil", "m_ruin_wall", "cc0-more/obj/ruin_wall.obj", "rock", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* ruin wall segment, 2.5 m (CC0, 2026-12-01); reduced 8642 -> 2859 tris */
+    {"ashveil", "m_ruin_arch", "cc0-more/obj/ruin_arch.obj", "rock", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* ruin archway, 3 m (CC0, 2026-12-01); reduced 16366 -> 3164 tris */
+    {"ashveil", "m_ruin_stairs", "cc0-more/obj/ruin_stairs.obj", "rock", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* ruin stairs, 2.5 m (CC0, 2026-12-01); reduced 15906 -> 3470 tris */
+    {"ashveil", "m_fallen_log", "cc0-more/obj/fallen_log.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* fallen log, 2.5 m (CC0, 2026-12-01); reduced 9420 -> 3101 tris */
+    {"ashveil", "m_tree_stump", "cc0-more/obj/tree_stump.obj", "log", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* tree stump, 0.8 m (CC0, 2026-12-01); reduced 8264 -> 2946 tris */
+    {"blight", "m_oil_drum", "cc0-more/obj/oil_drum.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* oil drum, 0.9 m (CC0, 2026-12-01); reduced 6800 -> 3526 tris */
+    {"blight", "m_metal_barrel", "cc0-more/obj/metal_barrel.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* metal barrel, 0.9 m (CC0, 2026-12-01); reduced 11488 -> 2993 tris */
+    {"blight", "m_rain_barrel", "cc0-more/obj/rain_barrel.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* rain barrel, 1.4 m (CC0, 2026-12-01); reduced 13844 -> 3143 tris */
+    {"blight", "m_gate_valve", "cc0-more/obj/gate_valve.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* pipe gate valve, 1.8 m (CC0, 2026-12-01); reduced 7840 -> 3510 tris */
+    {"blight", "m_pipe_flange", "cc0-more/obj/pipe_flange.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* pipe flange joint, 0.8 m (CC0, 2026-12-01); reduced 19232 -> 3907 tris */
+    {"blight", "m_pipe_elbow", "cc0-more/obj/pipe_elbow.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* 90 degree pipe elbow, 1.2 m (CC0, 2026-12-01); reduced 4908 -> 3736 tris */
+    {"blight", "m_pipe_tee", "cc0-more/obj/pipe_tee.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* pipe tee junction, 1.8 m (CC0, 2026-12-01); reduced 7320 -> 3966 tris */
+    {"blight", "m_pipe_segment", "cc0-more/obj/pipe_segment.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* industrial pipe segment, 2.5 m (CC0, 2026-12-01) */
+    {"blight", "m_concrete_pipes", "cc0-more/obj/concrete_pipes.obj", "concrete", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* concrete pipes, 2 m (CC0, 2026-12-01); reduced 5912 -> 3909 tris */
+    {"blight", "m_manhole_cover", "cc0-more/obj/manhole_cover.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* manhole cover, 0.8 m (CC0, 2026-12-01); reduced 15094 -> 3359 tris */
+    {"blight", "m_floor_grate", "cc0-more/obj/floor_grate.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* dungeon floor grate, 1 m (CC0, 2026-12-01) */
+    {"blight", "m_scrap_pile", "cc0-more/obj/scrap_pile.obj", "iron", 5.52, 6.48, "s", "debris", 0.0, 0.3, 0.22, 0.0, 0, 0, {}},          /* scrap metal pile, 2 m (CC0, 2026-12-01); reduced 15712 -> 3632 tris */
+    {"blight", "m_oil_can", "cc0-more/obj/oil_can.obj", "tin", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* oil can, 0.35 m (CC0, 2026-12-01); reduced 5880 -> 3201 tris */
+    {"blight", "m_fuel_tank", "cc0-more/obj/fuel_tank.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* fuel tank, 3 m (CC0, 2026-12-01); reduced 19816 -> 3114 tris */
+    {"blight", "m_gas_bottle", "cc0-more/obj/gas_bottle.obj", "metal", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* oxygen tank, 1.5 m (CC0, 2026-12-01); reduced 14740 -> 3859 tris */
+    {"ferrum", "m_spur_gear", "cc0-more/obj/spur_gear.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* spur gear, 0.8 m (CC0, 2026-12-01); reduced 7952 -> 3576 tris */
+    {"ferrum", "m_helical_gear", "cc0-more/obj/helical_gear.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* helical gear, 0.8 m (CC0, 2026-12-01); reduced 16812 -> 5488 tris */
+    {"ferrum", "m_bevel_gears", "cc0-more/obj/bevel_gears.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* bevel gear pair, 1.5 m (CC0, 2026-12-01); reduced 21306 -> 3083 tris */
+    {"ferrum", "m_gear_set", "cc0-more/obj/gear_set.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* gear set, 1.5 m (CC0, 2026-12-01); reduced 25016 -> 2179 tris */
+    {"ferrum", "m_worm_gear", "cc0-more/obj/worm_gear.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* worm gear drive, 1.5 m (CC0, 2026-12-01); reduced 29768 -> 2864 tris */
+    {"ferrum", "m_gate_valve", "cc0-more/obj/gate_valve.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* pipe gate valve, 1.8 m (CC0, 2026-12-01); reduced 7840 -> 3510 tris */
+    {"ferrum", "m_pipe_tee", "cc0-more/obj/pipe_tee.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* pipe tee junction, 1.8 m (CC0, 2026-12-01); reduced 7320 -> 3966 tris */
+    {"ferrum", "m_pressure_tank", "cc0-more/obj/pressure_tank.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* pressure tank, 2.2 m (CC0, 2026-12-01); reduced 18604 -> 3014 tris */
+    {"ferrum", "m_steam_boiler", "cc0-more/obj/steam_boiler.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* steam boiler, 3 m (CC0, 2026-12-01); reduced 19820 -> 3918 tris */
+    {"ferrum", "m_beam_stack", "cc0-more/obj/beam_stack.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* steel beam stack, 4 m (CC0, 2026-12-01); reduced 11268 -> 3857 tris */
+    {"ferrum", "m_metal_crate", "cc0-more/obj/metal_crate.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* metal crate, 1.5 m (CC0, 2026-12-01); reduced 10440 -> 3366 tris */
+    {"ferrum", "m_cable_spool", "cc0-more/obj/cable_spool.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* industrial cable spool, 1.5 m (CC0, 2026-12-01); reduced 19716 -> 3518 tris */
+    {"ferrum", "m_pipe_segment", "cc0-more/obj/pipe_segment.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* industrial pipe segment, 2.5 m (CC0, 2026-12-01) */
+    {"ferrum", "m_industrial_fan", "cc0-more/obj/industrial_fan.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* industrial fan, 2 m (CC0, 2026-12-01); reduced 18692 -> 3723 tris */
+    {"ferrum", "m_silo", "cc0-more/obj/silo.obj", "iron", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* industrial silo, 5 m (CC0, 2026-12-01); reduced 29372 -> 3294 tris */
+    {"ferrum", "m_wooden_crate", "cc0-more/obj/wooden_crate.obj", "wood", 5.52, 6.48, "s", "made", 0.0, 0.0, 0.22, 0.0, 0, 0, {}},          /* wooden crate, 1 m (CC0, 2026-12-01); reduced 11344 -> 3471 tris */
+/* IMPORT 2026-12-01 END */
 /* END MODEL TABLE */
 };
 

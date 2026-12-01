@@ -614,6 +614,32 @@ static int tool_gallery(void) {
     return nshots ? 0 : 1;
 }
 
+/* ---------------------------------------------------------------- packmodels
+   bbb_kit.exe --tool packmodels [--models <folder>]: gui\models.bin (the MODELS_BIN resource) packed again from the
+   files gui\used_models.json lists (a JSON list of paths under the models folder; default <kit>\models), with cport\models.c's mdl_pack. */
+#include "models.h"
+static int tool_packmodels(int argc, char **argv) {
+    char root[MAX_PATH * 2], lp[MAX_PATH * 2], outp[MAX_PATH * 2]; FILE *f; long n; char *t, *s; int nr = 0, cap = 0, rc; char **rels = NULL;
+    size_t raw = 0, packed = 0;
+    snprintf(root, sizeof root, "%s\\models", KT_KIT);
+    for (int i = 0; i + 1 < argc; i++) if (!strcmp(argv[i], "--models")) snprintf(root, sizeof root, "%s", argv[i + 1]);
+    snprintf(lp, sizeof lp, "%s\\gui\\used_models.json", KT_KIT); snprintf(outp, sizeof outp, "%s\\gui\\models.bin", KT_KIT);
+    if (!(f = fopen(lp, "rb"))) { say("no %s\n", lp); return 2; }
+    fseek(f, 0, SEEK_END); n = ftell(f); fseek(f, 0, SEEK_SET); t = malloc((size_t)n + 1);
+    if (fread(t, 1, (size_t)n, f) != (size_t)n) { fclose(f); free(t); say("cannot read %s\n", lp); return 2; }
+    fclose(f); t[n] = 0;
+    for (s = t; (s = strchr(s, '"')); ) {          /* every "..." in the list is one path (no escapes in them) */
+        char *e = strchr(s + 1, '"'); if (!e) break; *e = 0;
+        if (nr == cap) { cap = cap ? cap * 2 : 512; rels = realloc(rels, sizeof(char *) * (size_t)cap); }
+        rels[nr++] = s + 1; s = e + 1;
+    }
+    rc = mdl_pack(root, (const char *const *)rels, nr, outp, &raw, &packed);
+    if (rc) say("packmodels: error %d (a listed file missing under %s?)\n", rc, root);
+    else say("packmodels: %d files, %.1f MB -> %.1f MB, %s\n", nr, raw / 1048576.0, packed / 1048576.0, outp);
+    free(rels); free(t);
+    return rc ? 1 : 0;
+}
+
 /* ---------------------------------------------------------------- bbb_kit.exe --tool <name> ... */
 int kit_tool_main(void) {
     int n = 0, i, ac = 0, code = 2; LPWSTR *wa = CommandLineToArgvW(GetCommandLineW(), &n); char **av = calloc((size_t)n + 1, sizeof(char *));
@@ -626,14 +652,15 @@ int kit_tool_main(void) {
         if (env && *env) snprintf(KT_KIT, sizeof KT_KIT, "%s", env);
         for (i = 0; i + 1 < ac; i++) if (!strcmp(av[i], "--kit")) { snprintf(KT_KIT, sizeof KT_KIT, "%s", av[i + 1]); memmove(av + i, av + i + 2, sizeof(char *) * (size_t)(ac - i - 2)); ac -= 2; break; }
     }
-    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos [--kit <folder>] ...\n");
+    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos|packmodels [--kit <folder>] ...\n");
     else if (!strcmp(av[0], "scan")) code = tool_scan(ac - 1, av + 1);
     else if (!strcmp(av[0], "statics")) code = statics_check();
     else if (!strcmp(av[0], "release")) code = tool_release();
     else if (!strcmp(av[0], "themes")) code = tool_themes(ac > 1 && !strcmp(av[1], "--readme"));
     else if (!strcmp(av[0], "gallery")) code = tool_gallery();
     else if (!strcmp(av[0], "patchgeos")) { extern int patchgeos_main(int, char **, const char *); code = patchgeos_main(ac, av, KT_KIT); }
-    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos)\n", av[0]);
+    else if (!strcmp(av[0], "packmodels")) code = tool_packmodels(ac - 1, av + 1);
+    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels)\n", av[0]);
     fflush(stdout);
     if (HIDDEN_DESK) CloseDesktop(HIDDEN_DESK);
     return code;

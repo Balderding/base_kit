@@ -22,7 +22,7 @@ a preview picture. No two bases come out the same.
 - **Magnet pockets** for 6 x 2 mm magnets in the bottom of every base.
 - **Room for the miniature.** A clear spot is kept where the model stands (`--mini` sets its footprint).
 - **Never the same twice.** The kit remembers every base it has built and rejects one that is too like the last ten.
-- **Details from free models.** About 300 details (chests, skulls, tools, bottles, wheels, standing stones ...) are
+- **Details from free models.** About 500 details (chests, skulls, tools, bottles, wheels, standing stones ...) are
   made from public-domain 3D models. They are inside `bbb_kit.exe`: nothing is downloaded.
 
 Two ways to run it (Windows):
@@ -38,6 +38,20 @@ The kit's version number is in the file `VERSION`. The newest
 version is always the one marked **Latest** on the [Releases page](https://github.com/Balderding/base_kit/releases):
 download `bbb_kit_<version>.zip` there and unzip it anywhere. If the number in your `VERSION` file is lower than
 the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes the zip.)
+
+## What is new in 2.7: more models for the thinnest styles, one exe all the way down
+
+- **72 new public-domain (CC0) models, 67 new details**, for the six styles that had the fewest. Obelis gets
+  obelisks, a tomb, a sarcophagus, columns (papyrus, classical, Corinthian), broken pillars and a gargoyle. Infestation
+  gets eggs, skull and bone piles, a deer skull, a spiked barricade and a spiny shell. Thornwild gets stumps, root
+  clusters, dead branches, a fallen log and mushrooms. Ashveil gets barrels, carts, a mine cart, plank bundles, a
+  plank bridge, beams and ruined walls, an arch and stairs. Blight and ferrum get drums, pipes, valves, flanges,
+  tanks, a boiler, gears, crates, a cable spool, a fan and a silo.
+- Every new model is at its real size (18 mm a metre, 1:56 beside a 32 mm figure) and thinned to a few thousand
+  triangles: far more than prints at that size.
+- **One exe all the way down.** Building GEOS and packing the models are `bbb_kit.exe --tool patchgeos` and
+  `--tool packmodels`: no second program and no Python anywhere.
+- Bases of every other style come out byte for byte as in 2.6.
 
 ## What is new in 2.6: metal kept whole, a rotten blight, natural shapes, floor detail, C only
 
@@ -57,7 +71,7 @@ the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes
   only). The floor-detail module (`cport\floorkit`) came from the author's own earlier work and is under this kit's
   licence.
 - **C only.** The old Python kit and its tools are no longer in the repository. Everything is in `bbb_kit.exe`: the
-  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan|patchgeos`).
+  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan|patchgeos|packmodels`).
 - The four new looks are on by default; each has its setting (see [Settings](#6-settings-settingsjson)) to turn it off.
 
 ## What is new in 2.5: no more freezes or crashes while building, faster layouts
@@ -559,7 +573,7 @@ Download `bbb_kit_<version>.zip` from the [Releases page](https://github.com/Bal
 
 ### The model packs (inside the exe)
 
-About 300 details (chests, skulls, tools, bottles, wheels, gravestones ...) are made from ready-made low-poly 3D
+About 500 details (chests, skulls, tools, bottles, wheels, gravestones ...) are made from ready-made low-poly 3D
 models. They are free and in the public domain (Creative Commons Zero, CC0: anyone may use them for any purpose).
 `bbb_kit.exe` carries the models it uses inside it, so it downloads nothing. `models\packs.json` lists the packs and their pages.
 
@@ -763,6 +777,7 @@ The tools, all inside the exe:
 | `bbb_kit.exe --tool statics` | Checks the code the worker threads run for shared state they could race on |
 | `bbb_kit.exe --tool scan` | Searches every file going into the repo for words that must not be in it (its word lists stay on the maker's PC) |
 | `bbb_kit.exe --tool patchgeos <geos-src> <out>` | The GEOS build's first step (run by `cport\geos_static\build_geos.cmd`): copies the GEOS source and points its sort, hash and map order at `msvc_stl.h` |
+| `bbb_kit.exe --tool packmodels [--models <folder>]` | Packs the model files `gui\used_models.json` lists (from `models\` or the folder given) into `gui\models.bin`, which the exe build puts inside the exe |
 
 ## How the builder works
 
