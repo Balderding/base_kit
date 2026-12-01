@@ -723,6 +723,8 @@ Everything is optional.
 | `organic_rocks` | true | Rocks shaped as real stone: rounded, chipped, layered or split, with chips and pits; about half lean |
 | `track_by_size` | true | Bigger bases get the bigger real track a place that size would have, still at true size: the 18 in tub track under 80 mm, a 2 ft line from 80 mm (mine), a 3 ft main line on heavier rail from 130 mm (every style). False: the same track on every size, as before |
 | `metal_whole` | true | A narrow piece of metal on the top (a rail, a pipe, a girder walk) is never cut in half by something else: a big piece in its way is cut back round it (by the whole track width where it stands high over a rail, like a doorway), a small loose one is taken away. False: the metal is cut round the other pieces, as before |
+| `veins_whole` | true | A vein, tendril or root path on a deck (infestation's hex plates) is laid in one piece, not cut at every plate edge into steps and notches. It still keeps clear of the pool and the subject |
+| `veins_round` | true | A vein path is three tiers, each narrower than the one under it, so it is round on top instead of one flat slab |
 | `side_picture` | true | A level side view of each picked base (`_side.png` beside its STL): the real edge and how tall things stand |
 | `file_name` | `{style}_{size}mm_{theme}_{seed}_{n}` | The picked files' names. Also `{date}`. Only letters, digits, - and _ are kept. `--name` wins |
 | `supports_join` | true | With supports on, the objects are joined into the base as one solid (Manifold), pieces in the air left out. false = each object its own shell. The window's Join switch wins |

@@ -949,6 +949,18 @@ static int is_metal(const Kind *k) {
     for (i = 0; M[i]; i++) if (!strcmp(k->s, M[i])) return 1;
     return 0;
 }
+/* veins_whole (2026-12-01): a vein, tendril or root path on a deck (no terrain) is laid whole from the deck up, as metal
+   is with metal_whole, instead of being cut at every plate edge and each piece lifted onto its plate (steps and notches
+   along the hex plates of infestation). It still keeps clear of the big pieces (pool, subject). veins_round: the path
+   is three tiers, each narrower than the one under it, so it is round on top instead of one flat slab.
+   settings "veins_whole" / "veins_round" (pipeline.c), both on by default. */
+int cp_veins_whole = 0, cp_veins_round = 0;
+static int is_softpath(const Kind *k) {
+    static const char *const V[] = { "tendril", "vein", "root", NULL };
+    int i; if (!k || !k->s) return 0;
+    for (i = 0; V[i]; i++) if (!strcmp(k->s, V[i])) return 1;
+    return 0;
+}
 static double op_area(const Op *o) { double a = 0; int j; for (j = 0; j < o->polys.n; j++) a += area(o->polys.v[j]); return a; }
 static int mw_keeper(const Op *o) {          /* cut back round the metal, not taken away */
     const char *f = o->fname;
@@ -1352,7 +1364,7 @@ static Geo *lay_up(Sc *sc, const UpL *in, int nin, int loose) {          /* lay_
     R_(sm_clear_small(s, g_buf(foot, 0.15))); R_(pl_evict(s, foot));
     if (!terr(s)) R_(sm_plates(s, &pl, &npl));
     for (i = 0; i < n; i++) {
-        Kind *kind = L[i].k ? kind_str(L[i].k) : NULL; int mw = cp_metal_whole && is_metal(kind); Geo *g = mw ? L[i].g : LIn(L[i].g, foot), *rest; GeoList *ps = LL();
+        Kind *kind = L[i].k ? kind_str(L[i].k) : NULL; int soft = cp_veins_whole && !terr(s) && is_softpath(kind), mw = (cp_metal_whole && is_metal(kind)) || soft; Geo *g = mw && !soft ? L[i].g : LIn(L[i].g, foot), *rest; GeoList *ps = LL();          /* veins_whole: whole, but still clear of the big pieces */
         if (mw && terr(s)) R_(sm_clear_terrain(s, g_buf(g, 0.5)));          /* metal_whole: the ground under it levelled, so it lies whole and flat (on raised ground it was cut into steps) */
         if (mw && !terr(s)) {          /* metal_whole: the metal laid whole, flat on the ground, over the big pieces too (not stepped up onto boards and plates, which left it in pieces); metal_whole cuts back what comes up through it */
             GeoList *qs = g_polys(g), *all = LL(); Num top;
@@ -1546,7 +1558,7 @@ static Geo *P_cable(Sc *sc, Geo *line, PyRandom *rng) {
     return lay_up(sc, L, 1, 0);
 }
 static Geo *P_veins(Sc *sc, Geo *line, PyRandom *rng) {
-    double L = g_len(line), *us, *u2; int64_t n, i, m; GeoList *parts = LL(); UpL Ly[1];
+    double L = g_len(line), *us, *u2; int64_t n, i, m; GeoList *parts = LL(); UpL Ly[3];
     us = arange_(0, L, 1.2, &n);
     u2 = (double *)LM(sizeof(double) * (size_t)(n + 2)); memcpy(u2, us, sizeof(double) * (size_t)n); u2[n] = L;
     for (i = 0; i < n; i++) {          /* zip(us, us[1:]) */
@@ -1566,6 +1578,10 @@ static Geo *P_veins(Sc *sc, Geo *line, PyRandom *rng) {
         }
     }
     Ly[0].g = U(parts); Ly[0].h = 0.6; Ly[0].k = sc->pal.vein;
+    if (cp_veins_round) {          /* veins_round: three tiers, each narrower, so the vein is round on top (a tier too thin to print is dropped by lay_up) */
+        Ly[0].h = 0.3; Ly[1].g = g_buf(Ly[0].g, -0.2); Ly[1].h = 0.45; Ly[1].k = sc->pal.vein; Ly[2].g = g_buf(Ly[0].g, -0.4); Ly[2].h = 0.6; Ly[2].k = sc->pal.vein;
+        return lay_up(sc, Ly, 3, 0);
+    }
     return lay_up(sc, Ly, 1, 0);
 }
 typedef Geo *(*PathFn)(Sc *, Geo *, PyRandom *);

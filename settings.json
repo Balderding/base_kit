@@ -38,6 +38,8 @@
   "natural_shapes": true,
   "track_by_size": true,
   "metal_whole": true,
+  "veins_whole": true,
+  "veins_round": true,
   "blight_look": true,
   "objects_amount": 1,
   "cpu_threads": true,
