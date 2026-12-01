@@ -1,6 +1,6 @@
 // msvc_stl.h: the few pieces of Microsoft's C++ standard library (MSVC STL, as in VS 2022) whose RESULTS are not
 // fixed by the C++ standard, written out so GEOS built with clang + libstdc++ gives the very same answers as the
-// MSVC-built geos.dll in shapely's wheel. patch_geos.py makes GEOS use these instead of the std ones.
+// MSVC-built geos.dll in shapely's wheel. bbb_kit.exe --tool patchgeos makes GEOS use these instead of the std ones.
 //
 //   geos_msvc::sort          std::sort is not stable: which of two equal elements comes first depends on the
 //                            algorithm. MSVC: introsort, insertion sort at <= 32 elements, pivot by median of three

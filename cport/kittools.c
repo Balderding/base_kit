@@ -626,13 +626,14 @@ int kit_tool_main(void) {
         if (env && *env) snprintf(KT_KIT, sizeof KT_KIT, "%s", env);
         for (i = 0; i + 1 < ac; i++) if (!strcmp(av[i], "--kit")) { snprintf(KT_KIT, sizeof KT_KIT, "%s", av[i + 1]); memmove(av + i, av + i + 2, sizeof(char *) * (size_t)(ac - i - 2)); ac -= 2; break; }
     }
-    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery [--kit <folder>] ...\n");
+    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos [--kit <folder>] ...\n");
     else if (!strcmp(av[0], "scan")) code = tool_scan(ac - 1, av + 1);
     else if (!strcmp(av[0], "statics")) code = statics_check();
     else if (!strcmp(av[0], "release")) code = tool_release();
     else if (!strcmp(av[0], "themes")) code = tool_themes(ac > 1 && !strcmp(av[1], "--readme"));
     else if (!strcmp(av[0], "gallery")) code = tool_gallery();
-    else say("no such tool: %s (scan, statics, release, themes, gallery)\n", av[0]);
+    else if (!strcmp(av[0], "patchgeos")) { extern int patchgeos_main(int, char **, const char *); code = patchgeos_main(ac, av, KT_KIT); }
+    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos)\n", av[0]);
     fflush(stdout);
     if (HIDDEN_DESK) CloseDesktop(HIDDEN_DESK);
     return code;

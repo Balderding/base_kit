@@ -1,11 +1,12 @@
-/* patch_geos.c <geos-src> <out-dir> [<folder of msvc_stl.h>]: copies GEOS (without .git) to out-dir and points the
+/* bbb_kit.exe --tool patchgeos <geos-src> <out-dir> [<folder of msvc_stl.h>]: copies GEOS (without .git) to out-dir and points the
    few spots whose results depend on the C++ standard library at msvc_stl.h (Microsoft's versions), so clang +
    libstdc++ builds the same GEOS answers as the MSVC-built geos.dll in shapely's wheel:
      every std::sort / unqualified sort(...begin()...)  -> geos_msvc::sort          (unstable: ties)
      std::hash<double>{} / std::hash<size_t>{}          -> geos_msvc::hash_double / hash_size
      OverlayGraph's node map (iterated: the order of the result rings) -> geos_msvc::unordered_map
-   Every change is printed. The source tree itself is never touched. build_geos.cmd compiles and runs this first
-   (GEOS is built before bbb_kit.exe exists, so this is its own small program, not a bbb_kit.exe --tool).
+   Every change is printed. The source tree itself is never touched. build_geos.cmd runs this first, with
+   the bbb_kit.exe beside the repository (an earlier build, or the release download on a fresh clone: GEOS has to
+   be built before this source can link a new exe). The msvc_stl.h folder defaults to <kit>\cport\geos_static.
    A changed file is written with plain \n line ends (CRLF and lone CR become \n); every other file is copied
    byte for byte. */
 #include <windows.h>
@@ -15,7 +16,7 @@
 
 static int n_files, n_changes;
 
-static void die(const char *what, const char *p) { fprintf(stderr, "patch_geos: %s: %s\n", what, p); exit(1); }
+static void die(const char *what, const char *p) { fprintf(stderr, "patchgeos: %s: %s\n", what, p); exit(1); }
 
 static void rmtree(const char *dir) {
     char pat[MAX_PATH * 2], p[MAX_PATH * 2]; WIN32_FIND_DATAA fd; HANDLE h;
@@ -145,12 +146,14 @@ static void fullpath(const char *in, char *o) {
     size_t n = strlen(o); while (n > 3 && (o[n - 1] == '\\' || o[n - 1] == '/')) o[--n] = 0;
 }
 
-int main(int argc, char **argv) {
+/* argv[0] = "patchgeos"; kit = the kit folder (--kit, BBB_KIT or the exe's folder) */
+int patchgeos_main(int argc, char **argv, const char *kit) {
     char src[MAX_PATH * 2], out[MAX_PATH * 2], here[MAX_PATH * 2], a[MAX_PATH * 2], b[MAX_PATH * 2];
-    if (argc < 3) { fprintf(stderr, "usage: patch_geos <geos-src> <out-dir> [<folder of msvc_stl.h>]\n"); return 2; }
+    if (argc < 3) { printf("usage: bbb_kit.exe --tool patchgeos <geos-src> <out-dir> [<folder of msvc_stl.h>]\n"); return 2; }
+    n_files = n_changes = 0;
     fullpath(argv[1], src); fullpath(argv[2], out);
     if (argc > 3) fullpath(argv[3], here);
-    else { GetModuleFileNameA(NULL, here, sizeof here); char *z = strrchr(here, '\\'); if (z) *z = 0; }
+    else snprintf(here, sizeof here, "%s\\cport\\geos_static", kit);
     if (GetFileAttributesA(out) != INVALID_FILE_ATTRIBUTES) rmtree(out);
     copytree(src, out);
     snprintf(a, sizeof a, "%s\\msvc_stl.h", here); snprintf(b, sizeof b, "%s\\include\\geos\\msvc_stl.h", out);

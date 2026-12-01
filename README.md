@@ -57,7 +57,7 @@ the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes
   only). The floor-detail module (`cport\floorkit`) came from the author's own earlier work and is under this kit's
   licence.
 - **C only.** The old Python kit and its tools are no longer in the repository. Everything is in `bbb_kit.exe`: the
-  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan`).
+  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan|patchgeos`).
 - The four new looks are on by default; each has its setting (see [Settings](#6-settings-settingsjson)) to turn it off.
 
 ## What is new in 2.5: no more freezes or crashes while building, faster layouts
@@ -762,6 +762,7 @@ The tools, all inside the exe:
 | `bbb_kit.exe --tool themes --readme` | Writes the theme table in this README from the kit's own themes |
 | `bbb_kit.exe --tool statics` | Checks the code the worker threads run for shared state they could race on |
 | `bbb_kit.exe --tool scan` | Searches every file going into the repo for words that must not be in it (its word lists stay on the maker's PC) |
+| `bbb_kit.exe --tool patchgeos <geos-src> <out>` | The GEOS build's first step (run by `cport\geos_static\build_geos.cmd`): copies the GEOS source and points its sort, hash and map order at `msvc_stl.h` |
 
 ## How the builder works
 

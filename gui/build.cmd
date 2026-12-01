@@ -41,7 +41,7 @@ set KIT=%CP%\runner.c %CP%\draw2d.c %CP%\pipeline.c %CP%\stylefns.c %CP%\make.c 
  %CP%\bld_ns_blight.c %CP%\bld_ns_ferrum.c %CP%\bld_ns_obelis.c %CP%\bld_ns_sundered.c %CP%\bld_ns_tables.c %CP%\bld_ns_thornwild.c %CP%\bld_ns_tiers.c ^
  %CP%\core.c %CP%\mesh.c %CP%\mt.c %CP%\field.c %CP%\livetiles.c %CP%\shot.c %CP%\geos_link.c %CP%\mfjoin.c %CP%\audit.c %CP%\smooth3d.c %CP%\rocks3d.c %CP%\grain.c ^
  %CP%\floorkit\fk_core.c %CP%\floorkit\fk_patterns.c %CP%\floorkit\fk_gen.c %CP%\floorkit\fk_tables.c %CP%\floorkit\fk_build.c %CP%\floorkit\fk_edges.c %CP%\floorkit\fk_check.c %CP%\floorkit\fk_mesh.c %CP%\floorkit\fk_ground.c ^
- %CP%\floorkit\fk_sig_a.c %CP%\floorkit\fk_sig_b.c %CP%\floorkit\fk_sig_c.c %CP%\floorkit\fk_sig_d.c %CP%\floorkit\fk_sig_e.c %CP%\floorkit\fk_sig_f.c %CP%\floorkit\fk_sig_g.c %CP%\floorkit\fk_sig_h.c %CP%\kittools.c
+ %CP%\floorkit\fk_sig_a.c %CP%\floorkit\fk_sig_b.c %CP%\floorkit\fk_sig_c.c %CP%\floorkit\fk_sig_d.c %CP%\floorkit\fk_sig_e.c %CP%\floorkit\fk_sig_f.c %CP%\floorkit\fk_sig_g.c %CP%\floorkit\fk_sig_h.c %CP%\kittools.c %CP%\patchgeos.c
 rem BBB_NK=1: the window's Nuklear face (gui\nk\PLAN.md), still one exe: Nuklear is compiled in
 set NKF=
 if "%BBB_NK%"=="1" set NKF=-DBBB_NK -Ink nk\nk_ui.c -lshlwapi
