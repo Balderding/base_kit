@@ -690,8 +690,12 @@ static int tool_styles(int argc, char **argv) {
    Skipped, not read: a folder whose name starts with '.', or holding a PIXELHUNTER_INCOMPLETE marker.
    bbb_kit.exe --tool importmodels --inbox <folder> [--words <folder>]; exit 0 all accepted or for review, 1 any
    rejected, 2 the inbox or the patterns could not be read. Converting accepted models for the kit is a later step. */
-typedef struct { const char *host; int need_id7; } ImpHost;
-static const ImpHost IMP_HOSTS[] = { { "grab3d.com", 0 }, { "polyhaven.com", 0 }, { "kenney.nl", 0 }, { "printables.com", 1 } };
+typedef struct { const char *host; int need_id7; const char *owner; } ImpHost;          /* owner: a host shared by many owners is allowed only under this path (the page URL must start with it) */
+static const ImpHost IMP_HOSTS[] = { { "grab3d.com", 0, NULL }, { "polyhaven.com", 0, NULL }, { "kenney.nl", 0, NULL }, { "printables.com", 1, NULL },
+    { "raw.githubusercontent.com", 0, "/KayKit-Game-Assets/" } };          /* KayKit's CC0 packs only, never the whole host */
+/* the path of a URL after its host ("/owner/repo/..."), or "" */
+static const char *url_path(const char *u) { const char *p = strstr(u, "://"); p = p ? p + 3 : u; while (*p && *p != '/') p++; return p; }
+static int owner_ok(const ImpHost *ho, const char *page) { return !ho->owner || (page && *page && !_strnicmp(url_path(page), ho->owner, strlen(ho->owner))); }
 static int sha256_hex(const unsigned char *d, size_t n, char out[65]) {
     BCRYPT_ALG_HANDLE a = NULL; BCRYPT_HASH_HANDLE h = NULL; unsigned char md[32]; int i, ok = 0;
     if (BCryptOpenAlgorithmProvider(&a, BCRYPT_SHA256_ALGORITHM, NULL, 0) != 0) return 0;
@@ -785,6 +789,7 @@ static void imp_folder(Imp *im, const char *inbox, const char *rel, SentRow *sen
             if (strcmp(cell(r, cl), "CC0")) { snprintf(why, sizeof why, "licence \"%s\", not exactly CC0 (%s)", cell(r, cl), cell(r, cf)); break; }
             if (!(ho = imp_host(cell(r, ch)))) { snprintf(why, sizeof why, "source host %s is not on the allowlist", cell(r, ch)); break; }
             if (ho->need_id7 && !has_id7(cell(r, ce))) { snprintf(why, sizeof why, "%s without licence id 7 in its evidence", ho->host); break; }
+            if (!owner_ok(ho, cp >= 0 ? cell(r, cp) : "")) { snprintf(why, sizeof why, "%s is allowed only under %s", ho->host, ho->owner); break; }
             if (cp >= 0 && *cell(r, cp)) { char uh[256]; url_host(cell(r, cp), uh, sizeof uh); if (imp_host(uh) != ho) { snprintf(why, sizeof why, "page_url's host is not its source_host"); break; } }
             if (!kd_style(cell(r, cs))) { snprintf(why, sizeof why, "style \"%s\" is not a style of the kit", cell(r, cs)); break; }
             if ((h = imp_text_hit(im, cell(r, cf))) != NULL) { snprintf(why, sizeof why, "a file name has a %s pattern", h); break; }
@@ -868,6 +873,7 @@ static int tool_importmodels(int argc, char **argv) {
             else if (strcmp(cell(r, cl), "CC0")) snprintf(why, sizeof why, "licence \"%s\", not exactly CC0", cell(r, cl));
             else if (!(ho = imp_host(url_host(cell(r, cp), uh, sizeof uh)))) snprintf(why, sizeof why, "source host %s is not on the allowlist", uh);
             else if (ho->need_id7) snprintf(why, sizeof why, "%s needs a manifest with licence id 7 evidence", ho->host);
+            else if (!owner_ok(ho, cell(r, cp))) snprintf(why, sizeof why, "%s is allowed only under %s", ho->host, ho->owner);
             else if (!kd_style(cell(r, cs))) snprintf(why, sizeof why, "style \"%s\" is not a style of the kit", cell(r, cs));
             else if ((h = imp_text_hit(&im, cell(r, cn))) != NULL || (h = imp_text_hit(&im, cell(r, cf))) != NULL || (h = imp_text_hit(&im, cell(r, cp))) != NULL) snprintf(why, sizeof why, "the INDEX row has a %s pattern", h);
             else { char d[MAX_PATH * 3]; snprintf(d, sizeof d, "%s\\%s", inbox, nomf[j]); if ((h = imp_source_hit(&im, d)) != NULL) snprintf(why, sizeof why, "a SOURCE or LICENSE file has a %s pattern", h); }
