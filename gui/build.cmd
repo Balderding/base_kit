@@ -26,7 +26,7 @@ set KITVER=
 if exist ..\VERSION set /p KITVER=<..\VERSION
 set KITCOMMIT=?
 for /f %%c in ('git -C .. rev-parse --short HEAD 2^>nul') do set KITCOMMIT=%%c
-git -C .. diff --quiet HEAD -- . ../cport 2>nul || set KITCOMMIT=%KITCOMMIT%+changes
+git -C .. diff --quiet HEAD 2>nul || set KITCOMMIT=%KITCOMMIT%+changes
 :link
 "%GCCBIN%\windres.exe" bbb_kit.rc -O coff -o bbb_kit.res || exit /b 1
 set CP=..\cport
