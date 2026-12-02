@@ -166,9 +166,28 @@ int au_scene(Scene *s, const char *style, int n, double mm, const char *theme, F
             if (depth < AU.cutd) { names = (char **)realloc(names, sizeof *names * (size_t)(nn + 1)); names[nn] = _strdup(b); blame(&C[C_CUTS], names[nn++]); }
         }
     }
+    /* ---- the scene checks (2026-12-02): this week's bugs found by eye, now counted.
+       subject_gone: the subject was placed (s->subj_ops0 ops) and none of it is left; metal_cut: narrow metal pieces a
+       detail still comes up through (compose.c metal_cut_count); path_steps: two pieces of the same path material that
+       do not overlap, lie within 0.6 mm of each other and stand at different heights (a path cut at a plate edge and
+       lifted in steps; veins_round's tiers overlap, so they are not counted) */
+    int subj_now = 0, path_steps = 0;
+    for (i = 0; i < s->ops.n; i++) if (s->ops.v[i]->fname && !strcmp(s->ops.v[i]->fname, "subject")) subj_now++;
+    {   int *isp = (int *)calloc((size_t)(np ? np : 1), sizeof(int));
+        for (i = 0; i < np; i++) for (j = 0; j < s->path_ops.n; j++) if (s->path_ops.v[j] == s->ops.v[P[i].op]) { isp[i] = 1; break; }
+        for (i = 0; i < np; i++) if (isp[i]) for (j = i + 1; j < np; j++) {
+            Pc *a = &P[i], *b = &P[j]; double d, ex[4];
+            if (!isp[j] || !a->k || !b->k || strcmp(a->k->s, b->k->s) || fabs(a->top - b->top) <= 0.1) continue;
+            ex[0] = a->bb[0] - 0.6; ex[1] = a->bb[1] - 0.6; ex[2] = a->bb[2] + 0.6; ex[3] = a->bb[3] + 0.6; if (!bb_hit(ex, b->bb)) continue;
+            if (inter_area(a->g, b->g) > 0.01) continue;
+            d = shp_distance(a->g, b->g); if (d == d && d < 0.6) path_steps++;
+        }
+        free(isp);
+    }
     /* ---- the line */
     fprintf(out, "{\"style\": "); json_str(out, style); fprintf(out, ", \"n\": %d, \"mm\": %g, \"theme\": ", n, mm); json_str(out, theme ? theme : "");
     fprintf(out, ", \"pieces\": %d", np);
+    fprintf(out, ", \"subject_gone\": %d, \"metal_cut\": %d, \"path_steps\": %d", s->subj_ops0 > 0 && subj_now == 0, s->metal_cut, path_steps);
     for (i = 0; i < NCHK; i++) {
         fprintf(out, ", \"%s\": %d, \"%s_who\": {", CN[i], C[i].n, CN[i]);
         for (j = 0; j < C[i].nb; j++) { if (j) fputs(", ", out); json_str(out, C[i].b[j].who); fprintf(out, ": %d", C[i].b[j].n); }

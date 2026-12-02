@@ -892,9 +892,11 @@ static int tool_importmodels(int argc, char **argv) {
    x seed pf7k2), full (25 styles x 30 60 100 mm x seeds pf7k2 rv1 k3m9q). The environment passes to every build, so
    KIT_* switches can be set for a run. Exit 0 all built (and all SAME with --base), 1 a build failed or differed, 2 usage. */
 static const char *PROVE_SEEDS[] = { "pf7k2", "rv1", "k3m9q" };
+/* the scene checks of a build: the last line of its audit file (BBB_AUDIT), key -> count; -1 when not found */
+static int audit_val(const char *line, const char *key) { char k[64]; const char *p; snprintf(k, sizeof k, "\"%s\": ", key); p = line ? strstr(line, k) : NULL; return p ? atoi(p + strlen(k)) : -1; }
 static int tool_prove(int argc, char **argv) {
     const char *set = "quick", *name = NULL, *base = NULL; char exe[MAX_PATH * 3], dir[MAX_PATH * 3], p[MAX_PATH * 3]; int i, s, z, q, nb = 0, bad = 0, same = 0, cmp = 0;
-    const char *SZ[4]; int nsz = 0, nseed = 1, nst = 0; const char *ST[64]; KtBuf out = { 0 }; TRow *B = NULL; int nbr = 0; unsigned char *bt = NULL; size_t bn;
+    const char *SZ[4]; int nsz = 0, nseed = 1, nst = 0, tot_sg = 0, tot_mc = 0, tot_ps = 0; const char *ST[64]; KtBuf out = { 0 }; TRow *B = NULL; int nbr = 0; unsigned char *bt = NULL; size_t bn;
     { wchar_t we[MAX_PATH]; char *e; GetModuleFileNameW(NULL, we, MAX_PATH); e = narrow(we); snprintf(exe, sizeof exe, "%s", e); free(e); }
     for (i = 0; i < argc; i++) {
         if (!strcmp(argv[i], "--set") && i + 1 < argc) set = argv[++i];
@@ -912,12 +914,13 @@ static int tool_prove(int argc, char **argv) {
     } else { say("prove: --set is classic, quick or full\n"); return 2; }
     snprintf(dir, sizeof dir, "%s\\out\\proof", KT_KIT); mkdirs(dir);
     if (base) { snprintf(p, sizeof p, "%s\\%s.tsv", dir, base); bt = read_all(p, &bn); if (!bt) { say("prove: no earlier run %s\n", p); return 2; } nbr = tsv_rows((char *)bt, &B); }
-    b_str(&out, "style\tsize\tseed\tsha256\tsecs\n");
+    b_str(&out, "style\tsize\tseed\tsha256\tsecs\tsubject_gone\tmetal_cut\tpath_steps\n");
     say("prove %s: set %s, %d bases, exe %s%s%s\n", name, set, nst * nsz * nseed, exe, base ? ", against " : "", base ? base : "");
     for (q = 0; q < nseed; q++) for (z = 0; z < nsz; z++) for (s = 0; s < nst; s++) {
         const char *seed = !strcmp(set, "classic") ? "pf7k2" : PROVE_SEEDS[q]; char od[MAX_PATH * 3], cmd[MAX_PATH * 4], sh[65] = "NO-STL"; DWORD t0 = GetTickCount(); int rc;
         snprintf(od, sizeof od, "%s\\%s\\%s_%s_%s", dir, name, ST[s], SZ[z], seed); mkdirs(od);
         SetEnvironmentVariableA("BBB_OUT_ROOT", od);
+        { char af[MAX_PATH * 3]; snprintf(af, sizeof af, "%s\\audit.jsonl", od); SetEnvironmentVariableA("BBB_AUDIT", af); }          /* the scene checks: the audit's last line is this build's */
         snprintf(cmd, sizeof cmd, "\"%s\" --job build %s --size %s --picks %s:1", exe, ST[s], SZ[z], seed);
         rc = run_cap(cmd, NULL, 0, NULL);
         {   /* the STL under od\picked_*: the newest one */
@@ -928,15 +931,20 @@ static int tool_prove(int argc, char **argv) {
                 free(nm); } while (FindNextFileW(h, &fd)); FindClose(h); }
             if (best[0]) { size_t n; unsigned char *d = read_all(best, &n); if (d) { if (!sha256_hex(d, n, sh)) snprintf(sh, sizeof sh, "NO-HASH"); free(d); } }
         }
-        {   double secs = (GetTickCount() - t0) / 1000.0; const char *was = NULL; int k;
+        {   double secs = (GetTickCount() - t0) / 1000.0; const char *was = NULL; int k, sg = -1, mc = -1, ps = -1;
+            {   char af[MAX_PATH * 3]; size_t an; unsigned char *at; snprintf(af, sizeof af, "%s\\audit.jsonl", od); at = read_all(af, &an);
+                if (at) { char *last = NULL, *l = (char *)at; while (l && *l) { char *e = strchr(l, '\n'); if (e) *e = 0; if (*l == '{') last = l; l = e ? e + 1 : NULL; }
+                    sg = audit_val(last, "subject_gone"); mc = audit_val(last, "metal_cut"); ps = audit_val(last, "path_steps"); free(at); } }
+            if (sg > 0) tot_sg++; if (mc > 0) tot_mc += mc; if (ps > 0) tot_ps += ps;
             if (!strcmp(sh, "NO-STL") || !strcmp(sh, "NO-HASH")) bad++;
-            b_fmt(&out, "%s\t%s\t%s\t%s\t%.1f\n", ST[s], SZ[z], seed, sh, secs); nb++;
+            b_fmt(&out, "%s\t%s\t%s\t%s\t%.1f\t%d\t%d\t%d\n", ST[s], SZ[z], seed, sh, secs, sg, mc, ps); nb++;
             for (k = 1; k < nbr && !was; k++) if (!strcmp(cell(&B[k], 0), ST[s]) && !strcmp(cell(&B[k], 1), SZ[z]) && !strcmp(cell(&B[k], 2), seed)) was = cell(&B[k], 3);
             if (base) { cmp++; if (was && !strcmp(was, sh)) same++; else bad++; }
-            say("%-12s %-5s %-6s %.12s %5.1fs exit %d%s\n", ST[s], SZ[z], seed, sh, secs, rc, base ? (was ? (!strcmp(was, sh) ? "  SAME" : "  DIFFERENT") : "  (not in the earlier run)") : "");
+            say("%-12s %-5s %-6s %.12s %5.1fs exit %d  subject_gone %d metal_cut %d path_steps %d%s\n", ST[s], SZ[z], seed, sh, secs, rc, sg, mc, ps, base ? (was ? (!strcmp(was, sh) ? "  SAME" : "  DIFFERENT") : "  (not in the earlier run)") : "");
         }
     }
-    SetEnvironmentVariableA("BBB_OUT_ROOT", NULL);
+    SetEnvironmentVariableA("BBB_OUT_ROOT", NULL); SetEnvironmentVariableA("BBB_AUDIT", NULL);
+    say("prove %s: scene checks: %d bases lost their subject, %d metal pieces cut, %d path steps\n", name, tot_sg, tot_mc, tot_ps);
     snprintf(p, sizeof p, "%s\\%s.tsv", dir, name); if (!write_all(p, out.s, out.n)) { say("prove: %s could not be written\n", p); bad++; }
     if (base) say("prove %s: %d/%d byte-identical with %s\n", name, same, cmp, base);
     say("prove %s: %d bases -> %s\n", name, nb, p);

@@ -983,6 +983,34 @@ static void mw_dump(Sc *sc, const char *when) {          /* KIT_METAL_LOG: every
         for (j = 0; j < o->polys.n; j++) { g_bounds(o->polys.v[j], bb); lo[0] = pmin(lo[0], bb[0]); lo[1] = pmin(lo[1], bb[1]); hi[0] = pmax(hi[0], bb[2]); hi[1] = pmax(hi[1], bb[3]); ar += area(o->polys.v[j]); }
         fprintf(f, "%s: op %d '%s' feat %d %s z %.2f-%.2f polys %d area %.2f box %.1f,%.1f-%.1f,%.1f\n", when, i, o->fname ? o->fname : "-", o->feat, o->kind->s, o->n[0].v, op_top(o), o->polys.n, ar, lo[0], lo[1], hi[0], hi[1]); }
 }
+/* the scene checks (2026-12-02, read only: they change nothing). metal_cut_count: narrow metal pieces on the top that
+   another detail still comes up through (metal_whole's own test, without its cut); ops_snap / path_mark: the ops lay_path
+   added, kept by reference in s->path_ops for the audit's path_steps */
+static int metal_cut_count(Sc *sc) {
+    Scene *s = sc->s; int i, a, j, b, n = 0; double ba[4], bb[4];
+    for (i = 0; i < s->ops.n; i++) {
+        Op *m = s->ops.v[i]; double mtop; int hit = 0;
+        if (!is_metal(m->kind) || op_ground(s, m) || !m->polys.n || m->n[0].v > SC.H + 0.3) continue;
+        mtop = op_top(m); if (mtop <= SC.H + 0.1 || !mw_narrow(m)) continue;
+        for (a = 0; a < s->ops.n && !hit; a++) {
+            Op *o = s->ops.v[a];
+            if (a == i || !o->kind || op_ground(s, o) || is_metal(o->kind) || (m->feat > 0 && o->feat == m->feat)) continue;
+            if (o->fname && !strcmp(o->fname, "cart on track")) continue;
+            if (o->n[0].v >= mtop - 0.15 || op_top(o) <= mtop + 0.05) continue;
+            for (j = 0; j < o->polys.n && !hit; j++) { g_bounds(o->polys.v[j], ba);
+                for (b = 0; b < m->polys.n && !hit; b++) { g_bounds(m->polys.v[b], bb);
+                    if (ba[2] < bb[0] || bb[2] < ba[0] || ba[3] < bb[1] || bb[3] < ba[1]) continue;
+                    { Geo *x = LIn(o->polys.v[j], m->polys.v[b]); if (x && !g_isempty(x) && area(x) > 0.1) hit = 1; } } }
+        }
+        n += hit;
+    }
+    return n;
+}
+static Op **ops_snap(Scene *s, int *n) { Op **v = (Op **)malloc(sizeof(Op *) * (size_t)(s->ops.n + 1)); int i; for (i = 0; i < s->ops.n; i++) v[i] = op_ref(s->ops.v[i]); *n = s->ops.n; return v; }
+static void path_mark(Scene *s, Op **pre, int npre) {
+    int i, j; for (i = 0; i < s->ops.n; i++) { for (j = 0; j < npre && pre[j] != s->ops.v[i]; j++) {} if (j == npre) ol_push(&s->path_ops, s->ops.v[i]); }
+    for (j = 0; j < npre; j++) op_unref(pre[j]); free(pre);
+}
 static void metal_whole(Sc *sc) {
     Scene *s = sc->s; int i, a, j, b, nb = 0, *bad, ncut = 0; FILE *lg = mw_log(); double ba[4], bb[4]; OpList keep = { 0 }; char *gone;
     Geo *onpath = sc->pathg && !E(sc->pathg) ? g_buf(sc->pathg, 0.6) : NULL, *strip = onpath ? g_buf(sc->pathg, 0.2) : NULL;
@@ -2472,7 +2500,8 @@ static int lay_scene(Sc *sc, KVal *plan, int small, int force) {          /* lay
         const char *sn = KS_(KG(plan, "subject"), "name"); double kt = (strstr(sn, "track") || strstr(sn, "rail")) ? 1.6 : 1.0;          /* a mine track: ~0.6 m gauge, 1.1 m sleepers, 18-20 mm across at 1:56 (the classic one is drawn narrow) */
         if (!place_subject(sc, plan, small, force)) return 0;
         grow_since(sc, b0, c0, k * kt);
-        b0 = snap(s); c0 = s->chops.n; { KVal *pth = KG(plan, "path"); const char *pk = pth ? KS_(pth, "kind") : ""; Op **was = NULL; int nwas = s->ops.n; if (!strcmp(pk, "track") && ft_obj_scale() > 0) { was = (Op **)malloc(sizeof(Op *) * (size_t)(nwas ? nwas : 1)); memcpy(was, s->ops.v, sizeof(Op *) * (size_t)nwas); { int q; for (q = 0; q < nwas; q++) op_ref(was[q]); } } lay_path(sc, plan); mw_dump(sc, "after lay_path"); if (strcmp(pk, "track")) grow_since(sc, b0, c0, k); else if (was) track_clear(sc, was, nwas); if (was) { int q; for (q = 0; q < nwas; q++) op_unref(was[q]); } free(was); }          /* (held while the track is laid: a freed old op cannot lend its address to a new one) */          /* a track is drawn at its real size by P_track; the other paths grown */
+        { int q; s->subj_ops0 = 0; for (q = 0; q < s->ops.n; q++) if (s->ops.v[q]->fname && !strcmp(s->ops.v[q]->fname, "subject")) s->subj_ops0++; }          /* the scene checks: the subject as placed (read only) */
+        b0 = snap(s); c0 = s->chops.n; { int npp; Op **pp = ops_snap(s, &npp); KVal *pth = KG(plan, "path"); const char *pk = pth ? KS_(pth, "kind") : ""; Op **was = NULL; int nwas = s->ops.n; if (!strcmp(pk, "track") && ft_obj_scale() > 0) { was = (Op **)malloc(sizeof(Op *) * (size_t)(nwas ? nwas : 1)); memcpy(was, s->ops.v, sizeof(Op *) * (size_t)nwas); { int q; for (q = 0; q < nwas; q++) op_ref(was[q]); } } lay_path(sc, plan); mw_dump(sc, "after lay_path"); if (strcmp(pk, "track")) grow_since(sc, b0, c0, k); else if (was) track_clear(sc, was, nwas); if (was) { int q; for (q = 0; q < nwas; q++) op_unref(was[q]); } free(was); path_mark(s, pp, npp); }          /* (held while the track is laid: a freed old op cannot lend its address to a new one) */          /* a track is drawn at its real size by P_track; the other paths grown */
     }
     hold_yard(sc, plan);
     return 1;
@@ -2765,6 +2794,7 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
         if (cp_small_cap) small_cap(sc);          /* G1 part 2: the small-base cap (off by default) */
         if (cp_feet_pad && cp_msp) feet_pad(sc, pad_shape(sc));          /* G2: the feet pad, last, after every fill (off by default) */
         if (cp_metal_whole) metal_whole(sc);          /* nothing comes up through a metal piece's top (a rail cut in half) */
+        s->metal_cut = metal_cut_count(sc);          /* the scene checks: what still comes up through a metal piece (read only) */
     }
     thr_ph_mark("caps + pad");
     free(late.v);

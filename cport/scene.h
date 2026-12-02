@@ -111,6 +111,9 @@ typedef struct Scene {
     int has_phi; Num phi;
     Geo *wash;                            /* s.wash (LineString) or NULL */
     /* compose state (theme, plan, notes, stand, solids3d...) belongs to scenes.py: added with G9 */
+    /* the scene checks (2026-12-02, audit.c; read only, they change nothing): the subject's ops when it was placed,
+       the path's ops (references), metal pieces cut by a detail above them at the end */
+    int subj_ops0; OpList path_ops; int metal_cut;
 } Scene;
 
 typedef struct {                          /* the module globals of gg / gg2 the scene code reads */
