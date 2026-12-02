@@ -522,14 +522,14 @@ STL files; `bbb_kit.exe --tool gallery` makes a fresh set).
 <!-- EXAMPLES -->
 | Size | | |
 |---|---|---|
-| **30 mm** | ![infestation 30 mm](examples/030mm_1_infestation.png)<br>infestation: "hive mouth" | ![badlands 30 mm](examples/030mm_2_badlands.png)<br>badlands: "dry camp" |
-| **40 mm** | ![graveyard 40 mm](examples/040mm_1_graveyard.png)<br>graveyard: "fenced plot" | ![fortress 40 mm](examples/040mm_2_fortress.png)<br>fortress: "gatehouse" |
-| **50 mm** | ![highland 50 mm](examples/050mm_1_highland.png)<br>highland: "sheepfold" | ![maahl 50 mm](examples/050mm_2_maahl.png)<br>maahl: "crystal well" |
-| **60 mm** | ![blight 60 mm](examples/060mm_1_blight.png)<br>blight: "sunken wreck" | ![cynder 60 mm](examples/060mm_2_cynder.png)<br>cynder: "forge altar" |
-| **80 mm** | ![sundered 80 mm](examples/080mm_1_sundered.png)<br>sundered: "fallen cathedral wall" | ![corridor 80 mm](examples/080mm_2_corridor.png)<br>corridor: "breach" |
-| **100 mm** | ![mine 100 mm](examples/100mm_1_mine.png)<br>mine: "ore siding" | ![coast 100 mm](examples/100mm_2_coast.png)<br>coast: "whale bones" |
-| **130 mm** | ![ferrum 130 mm](examples/130mm_1_ferrum.png)<br>ferrum: "vent stack" | ![frontier 130 mm](examples/130mm_2_frontier.png)<br>frontier: "water stop" |
-| **160 mm** | ![obelis 160 mm](examples/160mm_1_obelis.png)<br>obelis: "pylon array" | ![temple 160 mm](examples/160mm_2_temple.png)<br>temple: "sacred pool" |
+| **30 mm** | ![dungeon 30 mm](examples/030mm_1_dungeon.png)<br>dungeon: "treasure hoard" | ![sundered 30 mm](examples/030mm_2_sundered.png)<br>sundered: "fallen cathedral wall" |
+| **40 mm** | ![frontier 40 mm](examples/040mm_1_frontier.png)<br>frontier: "storefront" | ![badlands 40 mm](examples/040mm_2_badlands.png)<br>badlands: "old diggings" |
+| **50 mm** | ![infestation 50 mm](examples/050mm_1_infestation.png)<br>infestation: "cocooned wreck" | ![cynder 50 mm](examples/050mm_2_cynder.png)<br>cynder: "forge altar" |
+| **60 mm** | ![blight 60 mm](examples/060mm_1_blight.png)<br>blight: "sunken wreck" | ![targa 60 mm](examples/060mm_2_targa.png)<br>targa: "frozen gate" |
+| **80 mm** | ![thornwild 80 mm](examples/080mm_1_thornwild.png)<br>thornwild: "root tangle" | ![graveyard 80 mm](examples/080mm_2_graveyard.png)<br>graveyard: "crypt door" |
+| **100 mm** | ![mine 100 mm](examples/100mm_1_mine.png)<br>mine: "ore siding" | ![highland 100 mm](examples/100mm_2_highland.png)<br>highland: "burn crossing" |
+| **130 mm** | ![ferrum 130 mm](examples/130mm_1_ferrum.png)<br>ferrum: "vent stack" | ![maahl 130 mm](examples/130mm_2_maahl.png)<br>maahl: "bones of the giant" |
+| **160 mm** | ![ashveil 160 mm](examples/160mm_1_ashveil.png)<br>ashveil: "buried transport" | ![coast 160 mm](examples/160mm_2_coast.png)<br>coast: "jetty" |
 <!-- /EXAMPLES -->
 
 **Every base is one place.** A base is not a pile of objects: it has a subject (a mine shaft, a wreck, a shrine), a
