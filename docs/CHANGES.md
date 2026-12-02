@@ -2,6 +2,15 @@
 
 Back to the [README](../README.md).
 
+## Not yet released (draft)
+
+- **`subject_ring`, off by default: an experiment waiting on the sheet.** The subject is tried in the ring between the
+  miniature's spot and the rim, then another theme's subject by true size, else the base keeps props only. With it on,
+  no base in the proof set loses its subject; it stays off until the before/after sheet is picked, and the trails it
+  brings onto deck plates are fixed.
+- The same seed gives the same base under any load and on any number of cores.
+
+
 ## What is new in 2.7.1: the new models in every style, fewer subjects lost, paths in one piece
 
 - **The 2.7 models in every style they fit.** Skull piles, bone piles, skulls and deer skulls are in all 25 styles;
