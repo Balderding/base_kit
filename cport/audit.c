@@ -169,18 +169,27 @@ int au_scene(Scene *s, const char *style, int n, double mm, const char *theme, F
     /* ---- the scene checks (2026-12-02): this week's bugs found by eye, now counted.
        subject_gone: the subject was placed (s->subj_ops0 ops) and none of it is left; metal_cut: narrow metal pieces a
        detail still comes up through (compose.c metal_cut_count); path_steps: two pieces of the same path material that
-       do not overlap, lie within 0.6 mm of each other and stand at different heights (a path cut at a plate edge and
+       do not overlap, lie within 2 mm of each other (a plate seam at real size is about 1.6) and stand at different heights, or at one height with the strip between them crossing a raised plate's edge (a path cut at a plate edge and
        lifted in steps; veins_round's tiers overlap, so they are not counted) */
     int subj_now = 0, path_steps = 0;
     for (i = 0; i < s->ops.n; i++) if (s->ops.v[i]->fname && !strcmp(s->ops.v[i]->fname, "subject")) subj_now++;
     {   int *isp = (int *)calloc((size_t)(np ? np : 1), sizeof(int));
         for (i = 0; i < np; i++) for (j = 0; j < s->path_ops.n; j++) if (s->path_ops.v[j] == s->ops.v[P[i].op]) { isp[i] = 1; break; }
+        { const char *pf = getenv("BBB_AUDIT_PAIRS"); FILE *ff = pf && *pf ? fopen(pf, "a") : NULL; if (ff) { int c = 0; for (i = 0; i < np; i++) c += isp[i]; fprintf(ff, "PATH %d path ops, %d path pieces of %d\n", s->path_ops.n, c, np); for (i = 0; i < np; i++) if (isp[i]) { fprintf(ff, "PATH piece %s [%.2f..%.2f] area %.2f\n", P[i].who, P[i].z0, P[i].top, P[i].area); for (j = i + 1; j < np; j++) if (isp[j]) fprintf(ff, "PATH   to %d: %.2f mm\n", j, shp_distance(P[i].g, P[j].g)); } fclose(ff); } }
         for (i = 0; i < np; i++) if (isp[i]) for (j = i + 1; j < np; j++) {
             Pc *a = &P[i], *b = &P[j]; double d, ex[4];
-            if (!isp[j] || !a->k || !b->k || strcmp(a->k->s, b->k->s) || fabs(a->top - b->top) <= 0.1) continue;
-            ex[0] = a->bb[0] - 0.6; ex[1] = a->bb[1] - 0.6; ex[2] = a->bb[2] + 0.6; ex[3] = a->bb[3] + 0.6; if (!bb_hit(ex, b->bb)) continue;
+            if (!isp[j] || a->base || b->base || !a->k || !b->k || strcmp(a->k->s, b->k->s)) continue;          /* ground-laid path pieces (a boardwalk's planks, "_p") are apart on purpose */
+            ex[0] = a->bb[0] - 2.0; ex[1] = a->bb[1] - 2.0; ex[2] = a->bb[2] + 2.0; ex[3] = a->bb[3] + 2.0; if (!bb_hit(ex, b->bb)) continue;
             if (inter_area(a->g, b->g) > 0.01) continue;
-            d = shp_distance(a->g, b->g); if (d == d && d < 0.6) path_steps++;
+            d = shp_distance(a->g, b->g); if (!(d == d && d < 2.0)) continue;
+            if (fabs(a->top - b->top) > 0.1) { path_steps++; continue; }          /* a step: lifted onto a plate of another height */
+            {   /* same height: a gap at a plate's seam? (the strip between them crosses a raised plate's edge) */
+                GEOSGeometry *ba = shp_buffer(a->g, d / 2 + 0.1, 8, 1, 1, 5.0, 0), *bbuf = shp_buffer(b->g, d / 2 + 0.1, 8, 1, 1, 5.0, 0), *br = ba && bbuf ? shp_intersection(ba, bbuf) : NULL; int m, seam = 0;
+                if (br && !shp_is_empty(br)) { double bx[4]; shp_bounds(br, bx);
+                    for (m = 0; m < np && !seam; m++) { Pc *pl = &P[m]; if (!pl->base || pl->top <= H + 0.05 || !bb_hit(bx, pl->bb)) continue; if (shp_intersects(br, pl->g) && !shp_within(br, pl->g)) seam = 1; } }
+                shp_free(ba); shp_free(bbuf); shp_free(br);
+                path_steps += seam;
+            }
         }
         free(isp);
     }

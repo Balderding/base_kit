@@ -1351,8 +1351,7 @@ static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /*
                 LAG(foot);
                 solid = LIn(solid_of(&lay, 0.0), sc->wide);
                 if (small && area(foot) > 0.30 * PI * R * R) { lyl_free(&lay); return 0; }
-                if (!fits(sc, foot, solid, edge, force)) { lyl_free(&lay); ly_pop(mark); continue; }
-                if (force) carve(sc->s, solid);
+                if (!fits(sc, foot, solid, edge, force)) { lyl_free(&lay); ly_pop(mark); continue; }                if (force) carve(sc->s, solid);
                 { KVal *h = kv_get(sub, "height"); if (!place_(sc, foot, &lay, h ? KN(h) : 1.0)) { lyl_free(&lay); return 0; } }
                 set_geo(&sc->subj, LIn(foot, sc->wide)); set_geo(&sc->core, LIn(solid_of(&lay, 6.0), sc->wide)); set_geo(&sc->solid, solid);
                 sc->c[0] = c[0]; sc->c[1] = c[1]; sc->front[0] = front[0]; sc->front[1] = front[1]; sc->has_p0 = 1; sc->p0[0] = p0[0]; sc->p0[1] = p0[1];
@@ -2711,6 +2710,7 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
         }
         if (!plan && cp_subject_clear && cp_msp) {          /* subject_clear: no plan's subject found room clear of the model's space: placed as before (a low subject may stay there, a tall one is taken away) */
             cp_subject_clear = 0;
+            if (getenv("BBB_DBG_GROW")) { FILE *df = fopen(getenv("BBB_DBG_GROW"), "a"); if (df) { fprintf(df, "subject_clear: no plan's subject fits clear of the model's space; placed as before\n"); fclose(df); } }
             for (i = 0; i < np && !plan; i++) if (lay_scene(sc, plans->v[i], !big, 0)) { plan = plans->v[i]; scene = 1; }
             if (!plan && big) for (i = given; i < plans->n && !plan; i++) if (lay_scene(sc, plans->v[i], 0, 1)) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); }
             cp_subject_clear = 1;
