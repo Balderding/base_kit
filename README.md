@@ -78,7 +78,7 @@ STL files; `bbb_kit.exe --tool gallery` makes a fresh set).
 **Every base is one place.** A base is not a pile of objects: it has a subject (a mine shaft, a wreck, a shrine), a
 path that leads to it or past it, the things that belong to them placed where they belong, clutter where it would
 gather, and open ground in front of the subject for the miniature to stand on. Each style has 5 named themes
-("tunnel mouth", "boat landing", "robbed tomb"...), 95 in all; see [Scenes and themes](docs/HOW-IT-WORKS.md#scenes-and-themes). 
+("tunnel mouth", "boat landing", "robbed tomb"...), 125 in all; see [Scenes and themes](docs/HOW-IT-WORKS.md#scenes-and-themes). 
 
 Each base: round, 4 mm tall with a 12 degree sloped edge, 6 x 2 mm magnet pockets underneath (one to five, by
 size), and detail on top with no height limit: a gate, a statue or a ruin stands as tall as its scene says. Each part
