@@ -7,7 +7,7 @@
                                                 exit 1 on any hit, 2 when a pattern file is missing
      --tool statics                             shared mutable statics in the code the worker threads run (exit 1 on a new one)
      --tool release                             release\bbb_kit_<version>.zip of the last commit (HEAD) + bbb_kit.exe; runs statics first
-     --tool themes [--readme]                   the theme table (printed, or written between the README's markers)
+     --tool themes [--readme]                   the theme table (printed, or written between the markers in docs\HOW-IT-WORKS.md)
      --tool gallery                             fresh example pictures built by this exe, the README's EXAMPLES table, examples\sheet_<version>.png
    The scan's patterns are NOT in this file (a repo scan would find them here): they are read at run time from the
    git-ignored work folder: work\name_out.py (the name pattern), work\rel\scan_fixed.txt ("what<TAB>regex" lines),
@@ -519,15 +519,15 @@ static int tool_themes(int readme) {
     }
     if (!readme) { say("%s\n", t.s); free(t.s); return 0; }
     {   char p[MAX_PATH * 3]; size_t n; char *s, *a, *b; KtBuf o = { 0 }; const char *A = "<!-- themes:start -->", *B = "<!-- themes:end -->"; size_t r, w;
-        snprintf(p, sizeof p, "%s\\README.md", KT_KIT); s = (char *)read_all(p, &n);
-        if (!s) { say("themes: no README.md\n"); return 1; }
+        snprintf(p, sizeof p, "%s\\docs\\HOW-IT-WORKS.md", KT_KIT); s = (char *)read_all(p, &n);          /* the theme table moved out of README.md */
+        if (!s) { say("themes: no docs\\HOW-IT-WORKS.md\n"); return 1; }
         for (r = w = 0; r < n; r++) if (!(s[r] == '\r' && r + 1 < n && s[r + 1] == '\n')) s[w++] = s[r];          /* read as text: \r\n -> \n */
         s[w] = 0;
         a = strstr(s, A); b = a ? strstr(a, B) : NULL;
-        if (!a || !b) { say("README.md has no theme table markers\n"); free(s); return 1; }
+        if (!a || !b) { say("docs\\HOW-IT-WORKS.md has no theme table markers\n"); free(s); return 1; }
         b_add(&o, s, (size_t)(a - s) + strlen(A)); b_str(&o, "\n"); b_add(&o, t.s, t.n); b_str(&o, "\n"); b_str(&o, b);
-        if (!write_all(p, o.s, o.n)) { say("themes: README.md could not be written\n"); return 1; }
-        say("README.md: %d themes written\n", rows); free(s); free(o.s); free(t.s);
+        if (!write_all(p, o.s, o.n)) { say("themes: docs\\HOW-IT-WORKS.md could not be written\n"); return 1; }
+        say("docs\\HOW-IT-WORKS.md: %d themes written\n", rows); free(s); free(o.s); free(t.s);
     }
     return 0;
 }

@@ -1,4 +1,4 @@
-/* live.h: what the window shows while bases build (docs\superpowers\specs\2026-11-19-live-build-view-design.md).
+/* live.h: what the window shows while bases build (docs\archive\superpowers\specs\2026-11-19-live-build-view-design.md).
    The PC's own counters (cores, video card) and the build's progress notes (out\.live\<seed>_<n>.txt). */
 #ifndef LIVE_H
 #define LIVE_H
