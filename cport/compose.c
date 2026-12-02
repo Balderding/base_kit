@@ -2034,7 +2034,7 @@ static void grow_pebbles(Sc *sc, double k) {          /* (before the release: th
 /* true size (2026-11-20): what lay_scene just made (the subject, then its path) grown k times about its own middle: ops, chamfered
    rocks and the cuts that go with it (ballast, ruts), as the old --scale grew the whole layout */
 static void grow_since(Sc *sc, Snap b, int c0, double k) {
-    Scene *s = sc->s; double bb[4], lo[2] = { 1e300, 1e300 }, hi[2] = { -1e300, -1e300 }, cx, cy; int i, j; double keep = cp_grow;
+    Scene *s = sc->s; double bb[4], lo[2] = { 1e300, 1e300 }, hi[2] = { -1e300, -1e300 }, cx, cy; int i, j; double keep = cp_grow; int tr_in0 = -1;
     if (k <= 1.0) return;
     for (i = b.a; i < s->ops.n; i++) for (j = 0; j < s->ops.v[i]->polys.n; j++) { g_bounds(s->ops.v[i]->polys.v[j], bb); lo[0] = pmin(lo[0], bb[0]); lo[1] = pmin(lo[1], bb[1]); hi[0] = pmax(hi[0], bb[2]); hi[1] = pmax(hi[1], bb[3]); }
     if (lo[0] > hi[0]) return;
@@ -2045,13 +2045,14 @@ static void grow_since(Sc *sc, Snap b, int c0, double k) {
         if (k <= 1.0) return;
     }
     if (cp_msp) {          /* true size: placed clear of the model's space, it grows from its outer corner, and only as far as stays clear of it */
-        int in0 = 0, q, step; double px = 0, py = 0, best = -1, kk = k;
+        int in0 = 0, q, step; double px = 0, py = 0, best = -1, kk = k, tol = cp_subject_ring ? 0.1 : 0.5;          /* subject_ring: a piece may reach 0.1 mm2 into the space, not 0.5 (drop_tall_in takes a standing detail away whole from 0.3, and took the grown subject) */
         for (q = 0; q < 4; q++) { double x = q & 1 ? hi[0] : lo[0], y = q & 2 ? hi[1] : lo[1]; if (x * x + y * y > best) { best = x * x + y * y; px = x; py = y; } }
         for (i = b.a; i < s->ops.n && !in0; i++) for (j = 0; j < s->ops.v[i]->polys.n; j++) { Geo *x = LIn(s->ops.v[i]->polys.v[j], cp_msp); if (x && !g_isempty(x) && area(x) > 0.5) { in0 = 1; break; } }
+        tr_in0 = in0;
         if (!in0) {          /* (a track across the middle was laid there on purpose: grown about its middle as before) */
             for (step = 0; step <= 12; step++) {
                 int bad = 0; kk = k - (k - 1.0) * step / 12.0;
-                for (i = b.a; i < s->ops.n && !bad; i++) for (j = 0; j < s->ops.v[i]->polys.n; j++) { Geo *x = LIn(g_scale(s->ops.v[i]->polys.v[j], kk, kk, SHP_ORIGIN_POINT, px, py), cp_msp); if (x && !g_isempty(x) && area(x) > 0.5) { bad = 1; break; } }
+                for (i = b.a; i < s->ops.n && !bad; i++) for (j = 0; j < s->ops.v[i]->polys.n; j++) { Geo *x = LIn(g_scale(s->ops.v[i]->polys.v[j], kk, kk, SHP_ORIGIN_POINT, px, py), cp_msp); if (x && !g_isempty(x) && area(x) > tol) { bad = 1; break; } }
                 if (!bad) break;
             }
             k = kk; cx = px; cy = py;
@@ -2062,6 +2063,15 @@ static void grow_since(Sc *sc, Snap b, int c0, double k) {
     for (i = b.c; i < s->tcuts.n; i++) { GeoList *pl = &s->tcuts.v[i].polys; for (j = 0; j < pl->n; j++) { Geo *g = LIn(g_scale(pl->v[j], k, k, SHP_ORIGIN_POINT, cx, cy), sc->disc); if (g) { geo_ref(g); geo_unref(pl->v[j]); pl->v[j] = g; } } }
     if (getenv("BBB_DBG_GROW")) { FILE *df = fopen(getenv("BBB_DBG_GROW"), "a"); if (df) { fprintf(df, "grow_since k %.2f ops %d gcuts %d tcuts %d chops %d box %.1fx%.1f\n", k, s->ops.n - b.a, s->gcuts.n - b.b, s->tcuts.n - b.c, s->chops.n - c0, hi[0] - lo[0], hi[1] - lo[1]); fclose(df); } }
     cp_grow = k; cp_piv = 1; cp_pivx = cx; cp_pivy = cy; grow_new(sc, b.a, c0); cp_piv = 0; cp_grow = keep;
+    if (getenv("BBB_DBG_GROW") && cp_msp) {          /* the trace (BBB_DBG_GROW, reads only): did this growth put the subject in the model's space? */
+        int ns = 0, nin = 0; double ain = 0; FILE *df;
+        for (i = b.a; i < s->ops.n; i++) { Op *o = s->ops.v[i]; int hit = 0; if (!o->fname || strcmp(o->fname, "subject")) continue; ns++;
+            for (j = 0; j < o->polys.n; j++) { Geo *x = LIn(o->polys.v[j], cp_msp); if (x && !g_isempty(x)) { ain += area(x); if (area(x) > 0.5) hit = 1; } }
+            nin += hit; }
+        {   int all = 0, allin = 0; for (i = 0; i < s->ops.n; i++) { Op *o = s->ops.v[i]; int hit = 0; if (!o->fname || strcmp(o->fname, "subject")) continue; all++;
+                for (j = 0; j < o->polys.n && !hit; j++) { Geo *x = LIn(o->polys.v[j], cp_msp); if (x && !g_isempty(x) && area(x) > 0.5) hit = 1; } allin += hit; }
+            if ((df = fopen(getenv("BBB_DBG_GROW"), "a")) != NULL) { fprintf(df, "grow_since trace: in0 %d k %.2f about %.1f,%.1f: subject ops grown %d, in the model's space %d (%.1f mm2); all subject ops %d, in the space %d\n", tr_in0, k, cx, cy, ns, nin, ain, all, allin); fclose(df); } }
+    }
 }
 static int run_(Sc *sc, ScFn *fn, SmAt *at, SmAim *aim) {          /* _run(sc, fn, at, aim) */
     Snap b, a; SmFocus keep; int r, c0, f0;
