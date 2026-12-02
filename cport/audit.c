@@ -183,6 +183,7 @@ int au_scene(Scene *s, const char *style, int n, double mm, const char *theme, F
             if (inter_area(a->g, b->g) > 0.01) continue;
             d = shp_distance(a->g, b->g); if (!(d == d && d < 2.0)) continue;
             if (fabs(a->top - b->top) > 0.1) { path_steps++; continue; }          /* a step: lifted onto a plate of another height */
+            if (a->op == b->op) continue;          /* same height, one op: laid whole together (a boardwalk's two side rails, 1.78 mm apart by design), not cut at a seam */
             {   /* same height: a gap at a plate's seam? (the strip between them crosses a raised plate's edge) */
                 GEOSGeometry *ba = shp_buffer(a->g, d / 2 + 0.1, 8, 1, 1, 5.0, 0), *bbuf = shp_buffer(b->g, d / 2 + 0.1, 8, 1, 1, 5.0, 0), *br = ba && bbuf ? shp_intersection(ba, bbuf) : NULL; int m, seam = 0;
                 if (br && !shp_is_empty(br)) { double bx[4]; shp_bounds(br, bx);

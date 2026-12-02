@@ -1007,8 +1007,13 @@ static int metal_cut_count(Sc *sc) {
     return n;
 }
 static Op **ops_snap(Scene *s, int *n) { Op **v = (Op **)malloc(sizeof(Op *) * (size_t)(s->ops.n + 1)); int i; for (i = 0; i < s->ops.n; i++) v[i] = op_ref(s->ops.v[i]); *n = s->ops.n; return v; }
+/* (an op of a detail laid before the path that lay_path only trimmed is not the path's: a trail's lay_cut clears the small
+   pieces under it, and sm_remove rebuilds the subject's thorn ops it trimmed as new ops, which counted the subject's own
+   thorns, at their own heights, as path steps) */
 static void path_mark(Scene *s, Op **pre, int npre) {
-    int i, j; for (i = 0; i < s->ops.n; i++) { for (j = 0; j < npre && pre[j] != s->ops.v[i]; j++) {} if (j == npre) ol_push(&s->path_ops, s->ops.v[i]); }
+    int i, j, k; for (i = 0; i < s->ops.n; i++) { Op *o = s->ops.v[i]; for (j = 0; j < npre && pre[j] != o; j++) {} if (j < npre) continue;
+        if (o->feat > 0) { for (k = 0; k < npre && pre[k]->feat != o->feat; k++) {} if (k < npre) continue; }          /* a trimmed earlier detail */
+        ol_push(&s->path_ops, o); }
     for (j = 0; j < npre; j++) op_unref(pre[j]); free(pre);
 }
 static void metal_whole(Sc *sc) {
