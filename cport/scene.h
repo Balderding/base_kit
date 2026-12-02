@@ -114,6 +114,7 @@ typedef struct Scene {
     /* the scene checks (2026-12-02, audit.c; read only, they change nothing): the subject's ops when it was placed,
        the path's ops (references), metal pieces cut by a detail above them at the end */
     int subj_ops0; OpList path_ops; int metal_cut;
+    int props_only;                       /* the scene was tried and no theme's subject laid (subject_ring's count) */
 } Scene;
 
 typedef struct {                          /* the module globals of gg / gg2 the scene code reads */

@@ -42,6 +42,7 @@
   "veins_round": true,
   "paths_whole": true,
   "subject_clear": true,
+  "subject_ring": false,
   "blight_look": true,
   "objects_amount": 1,
   "cpu_threads": true,

@@ -1319,9 +1319,34 @@ static void subject_builder(const char *name, const ScPal *pal, FtBuildFn *fn, v
     RX(CPH.subject(name, pal, fn, ctx));
 }
 
+/* subject_ring (2026-12-02, off by default): at true size the model's space takes the middle of the base (about 0.71 R),
+   and every centre offset place_subject tried (0.0 to 0.42 R) lies inside it, so only an edge subject ever fitted and the
+   rest fell back into the space and were taken away. With it on, a subject is also tried in the free ring between the
+   space's edge and the rim (after the old tries, so one that fits today lands where it does today); if the plan's own
+   subject fits nowhere the style's other themes are tried, smallest subject first; and if none fits the base is props
+   only (no fallback into the space). BBB_SUBJ_LOG=<file> appends a line for what happened on each base.
+   settings "subject_ring" (pipeline.c). */
+int cp_subject_ring = 0;
+static FILE *subj_log(void) {          /* BBB_SUBJ_LOG (else BBB_DBG_GROW): the subject_ring notes, opened for each line */
+    const char *e = getenv("BBB_SUBJ_LOG"); if (!e || !*e) e = getenv("BBB_DBG_GROW");
+    return e && *e ? fopen(e, "a") : NULL;
+}
+static double ring_ro(Sc *sc) { return sc->R - 0.7; }          /* the placing limit: sc->disc (R0 - 0.7) */
+static double ring_ri(double th) {          /* the model's space's edge, this way from the centre */
+    double s = fabs(sin(th)), c = fabs(cos(th)), a = s > 1e-6 ? cp_mhy / s : 1e300, b = c > 1e-6 ? cp_mhx / c : 1e300;
+    return cp_mbox ? pmin(a, b) : cp_mrad;
+}
+static void ring_w(Sc *sc, char *b, size_t n) {          /* the ring's width (ro - ri) for the log: one figure for a disc, narrowest-widest for a box */
+    double ro = ring_ro(sc);
+    if (!cp_msp) snprintf(b, n, "-");
+    else if (!cp_mbox) snprintf(b, n, "%.1f", ro - cp_mrad);
+    else snprintf(b, n, "%.1f-%.1f", ro - pmax(cp_mhx, cp_mhy), ro - pmin(cp_mhx, cp_mhy));
+}
+static int subj_ring_hit; static double subj_ring_k;          /* the last place_subject: placed in the ring, at this share of its planned size */
+
 /* ================================================================ the subject */
 static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /* place_subject(sc, plan, small, force) */
-    KVal *sub = KG(plan, "subject"), *pth = KG(plan, "path"); double R = sc->R, k0, seed, kks[3]; int edge, past, ki, oi, i, noffs;
+    KVal *sub = KG(plan, "subject"), *pth = KG(plan, "path"); double R = sc->R, k0, seed, kks[3]; int edge, past, ki, oi, i, noffs, pass, npass;
     FtBuildFn build = NULL; void *bctx = NULL; KVal *offs[8]; KVal off_lit[4]; static const double OL[4] = { 0.3, 0.15, 0.42, 0.0 };
     const char *name = KS_(sub, "name");
     subject_builder(name, &sc->pal, &build, &bctx);
@@ -1331,14 +1356,18 @@ static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /*
     offs[0] = KG(sub, "offset"); noffs = 1;
     for (i = 0; i < 4; i++) { if (fabs(OL[i] - KN(offs[0])) > 0.06) { memset(&off_lit[i], 0, sizeof off_lit[i]); off_lit[i].t = KV_FLOAT; off_lit[i].f = OL[i]; offs[noffs++] = &off_lit[i]; } }
     kks[0] = k0; kks[1] = 0.8 * k0; kks[2] = 0.62 * k0;
+    subj_ring_hit = 0; subj_ring_k = 1.0;
+    npass = cp_subject_ring && cp_subject_clear && cp_msp && !edge ? 2 : 1;          /* subject_ring: a second pass, in the ring, after every old try */
+    for (pass = 0; pass < npass; pass++)
     for (ki = 0; ki < 3; ki++) {
-        double kk = kks[ki]; int nof = edge ? 1 : noffs;
+        double kk = kks[ki]; int nof = edge || pass ? 1 : noffs;
         for (oi = 0; oi < nof; oi++) {
-            double off = edge ? 0.0 : KN(offs[oi]);
+            double off = edge ? 0.0 : pass ? 0.0 : KN(offs[oi]);
             for (i = 0; i < 15; i++) {
                 int mark = ly_mark(); int64_t da = (int64_t)((i + 1) / 2) * 25 * (i % 2 ? 1 : -1);
                 double th = LF_RADIANS(KN(KG(sub, "angle")) + (double)da), r = edge ? (R - 2.4) : R * off, c[2], fa, p0[2], front[2];
                 Geo *foot = NULL, *solid; SoLayers lay = { 0 }; PyRandom br; int g;
+                if (pass) { double ri = ring_ri(th), ro = ring_ro(sc); if (ro - ri < 1.0) continue; r = (ri + ro) / 2; off = r / R; }          /* subject_ring: the middle of the ring between the model's space and the rim (none there: next angle) */
                 c[0] = r * py_cos(th); c[1] = r * py_sin(th);
                 fa = LF_RADIANS(KN(KG(pth, "from_angle")) + (double)da); p0[0] = (R + 2) * py_cos(fa); p0[1] = (R + 2) * py_sin(fa);
                 if (edge) { front[0] = -py_cos(th); front[1] = -py_sin(th); }
@@ -1364,8 +1393,10 @@ static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /*
                     if (fr->t == KV_INT || fr->t == KV_BOOL) { int64_t m; px_mod_i(fr->i + da, 360, &m); nv = kv_int(m); } else nv = kv_float(pround(pmod(fr->f + (double)da, 360), 1));
                     kv_set(pth, "from_angle", nv);
                     kv_set(sub, "size", kv_float(pround(KN(KG(sub, "size")) * kk / k0, 2)));
-                    if (!edge) kv_set(sub, "offset", kv_copy(offs[oi]));
+                    if (!edge) kv_set(sub, "offset", pass ? kv_float(pround(off, 2)) : kv_copy(offs[oi]));          /* (subject_ring: where in the ring it went) */
                 }
+                if (pass) { char w[32]; FILE *f = subj_log(); subj_ring_hit = 1; subj_ring_k = kk / k0; ring_w(sc, w, sizeof w); if (f) { fprintf(f, "subject_ring: %s %s %g mm placed in the ring at %.2f of its size, r %.1f, ring %s\n", sc->style, name, sc->mm, kk / k0, r, w); fclose(f); } }
+                else subj_ring_k = kk / k0;
                 lyl_free(&lay);
                 return 1;
             }
@@ -2506,6 +2537,61 @@ static int lay_scene(Sc *sc, KVal *plan, int small, int force) {          /* lay
     return 1;
 }
 
+/* subject_ring: a theme's subject's true size, to try the smallest first. Built once at its planned size k0 (as
+   place_subject's first try), at the centre with a fixed seed (no draw from the scene's random), and measured as the
+   square root of its footprint's area, times the factor lay_scene grows a track or rail by. A bridge (laid by
+   lay_bridge, never on a small base) or a subject that cannot be built goes last. */
+typedef struct { Sc *sc; KVal *plan; int small; double r; } TsArg;
+static void tsize_(void *p) {
+    TsArg *a = (TsArg *)p; Sc *sc = a->sc; KVal *sub = KG(a->plan, "subject"); const char *name = KS_(sub, "name"); FtBuildFn build = NULL; void *bctx = NULL;
+    double k0, kt; PyRandom br; Geo *foot = NULL; SoLayers lay = { 0 }; int mark, g;
+    a->r = 1e9;
+    if (!strcmp(name, "bridge")) return;
+    set_pal(sc, a->plan); subject_builder(name, &sc->pal, &build, &bctx);
+    k0 = (a->small && !ft_figure() ? 1.0 : ft_figure() ? 1.6 : ft_size_factor(sc->mm) * big_of(sc->mm)) * KN(KG(sub, "size"));          /* place_subject's k0 */
+    kt = (strstr(name, "track") || strstr(name, "rail")) ? 1.6 : 1.0;
+    mark = ly_mark(); py_seed_float(&br, 0.5);
+    g = call_build(build, bctx, 0.0, 0.0, 0.0, &br, k0, &foot, &lay);
+    if (g == 0 && foot && !E(foot)) { LAG(foot); a->r = sqrt(area(foot)) * kt; } else geo_unref(foot);
+    lyl_free(&lay); ly_pop(mark);
+}
+static double true_size(Sc *sc, KVal *plan, int small) { TsArg a; a.sc = sc; a.plan = plan; a.small = small; a.r = 1e9; if (cp_try(tsize_, &a) < 0) a.r = 1e9; return a.r; }
+/* subject_ring: lay the scene with the planned theme (the given plans, or the table's first) and, if its subject fits
+   nowhere (place_subject now also tries the ring), with the style's other themes, smallest subject first, on a small
+   base too. Each theme keeps its own path and props (they are drawn for its subject: a track for a cart, a yard for a
+   well), so a substitute is simply that theme's plan. Then, on a big base, the big pieces cut back as before, in the
+   same order. No fallback into the model's space: if nothing fits the base is props only. 1 with *pp the plan laid. */
+static int ring_scene(Sc *sc, KVal *plans, int given, int big, KVal *notes, char **src, KVal **pp) {
+    int n = plans->n, nfirst = given > 0 ? given : (n ? 1 : 0), i, j, *ord = (int *)LM(sizeof(int) * (size_t)(n + 1)); double *tsz = (double *)LM(sizeof(double) * (size_t)(n + 1));
+    const char *want = n ? KS_(KG(plans->v[0], "subject"), "name") : ""; KVal *plan = NULL; char w[32]; FILE *f;
+    for (i = 0; i < n; i++) { ord[i] = i; tsz[i] = 0.0; }
+    for (j = 0; j < n && !plan; j++) {          /* the planned one(s) first, as before */
+        if (j == nfirst) {          /* the planned subject fits nowhere: the others by true size, smallest first (a stable sort) */
+            int a, b; for (a = nfirst; a < n; a++) tsz[a] = true_size(sc, plans->v[a], !big);
+            for (a = nfirst + 1; a < n; a++) { int t = ord[a]; for (b = a; b > nfirst && tsz[ord[b - 1]] > tsz[t]; b--) ord[b] = ord[b - 1]; ord[b] = t; }
+        }
+        i = ord[j]; subj_ring_hit = 0; subj_ring_k = 1.0;
+        if (lay_scene(sc, plans->v[i], !big, 0)) { plan = plans->v[i]; break; }
+        if (i < given) { kv_push(notes, kv_str("no room for the given plan's subject")); free(*src); *src = _strdup("table"); }
+    }
+    if (!plan && big) for (j = 0; j < n && !plan; j++) {          /* big pieces cut back, the same order */
+        i = ord[j]; if (i < given) continue;
+        subj_ring_hit = 0; subj_ring_k = 1.0;
+        if (lay_scene(sc, plans->v[i], 0, 1)) { plan = plans->v[i]; kv_push(notes, kv_str("big pieces cut back to make room")); }
+    }
+    ring_w(sc, w, sizeof w);
+    if ((f = subj_log()) != NULL) {
+        if (!plan) fprintf(f, "no subject fits beside the model: props only: %s %g mm, planned %s, ring %s\n", sc->style, sc->mm, want, w);
+        else {
+            const char *got = KS_(KG(plan, "subject"), "name"); int alt = plan != plans->v[0];
+            fprintf(f, "subject_ring: %s %g mm kept %s%s%s%s %s at %.2f of its size, ring %s\n", sc->style, sc->mm, got, alt ? " (substitute for " : "", alt ? want : "", alt ? ")" : "", subj_ring_hit ? "in the ring" : "where it was", subj_ring_k, w);
+        }
+        fclose(f);
+    }
+    *pp = plan;
+    return plan != NULL;
+}
+
 /* big outcrops (2026-11-20): on a true-size base from 50 mm, 1 to 3 framing pieces of stone or crystal at the rim, outside the
    model's space and clear of the other standing details (web research: one tall framing piece at 60-80 mm, 15-25 mm high;
    20-35 mm at 90-130 mm; 30-45 mm at 130-170 mm, at one end). Crystal about one time in three where the style has a gem
@@ -2698,23 +2784,27 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
     }
     if ((big || mm >= 39.9 || (ft_obj_scale() > 0 && mm >= 24.9)) && (!ft_figure() || ft_obj_scale() > 0)) {          /* the theme's scene (paths, subject, props); not with the old --scale, where the model is the subject */
         int np = big ? plans->n : (plans->n ? 1 : 0);
+        if (cp_subject_ring && cp_subject_clear && cp_msp) scene = ring_scene(sc, plans, given, big, notes, &src, &plan);          /* subject_ring: in the ring, other themes, or props only */
+        else {
         for (i = 0; i < np; i++) {
             if (lay_scene(sc, plans->v[i], !big, 0)) { plan = plans->v[i]; scene = 1; break; }
             if (i < given) { kv_push(notes, kv_str("no room for the given plan's subject")); free(src); src = _strdup("table"); }
         }
-        if (!plan && big) {
+        }
+        if (!plan && big && !(cp_subject_ring && cp_subject_clear && cp_msp)) {
             for (i = given; i < plans->n; i++) {
                 int ok = lay_scene(sc, plans->v[i], 0, 1);
                 if (ok) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); break; }
             }
         }
-        if (!plan && cp_subject_clear && cp_msp) {          /* subject_clear: no plan's subject found room clear of the model's space: placed as before (a low subject may stay there, a tall one is taken away) */
+        if (!plan && cp_subject_clear && cp_msp && !cp_subject_ring) {          /* subject_clear: no plan's subject found room clear of the model's space: placed as before (a low subject may stay there, a tall one is taken away) */
             cp_subject_clear = 0;
             if (getenv("BBB_DBG_GROW")) { FILE *df = fopen(getenv("BBB_DBG_GROW"), "a"); if (df) { fprintf(df, "subject_clear: no plan's subject fits clear of the model's space; placed as before\n"); fclose(df); } }
             for (i = 0; i < np && !plan; i++) if (lay_scene(sc, plans->v[i], !big, 0)) { plan = plans->v[i]; scene = 1; }
             if (!plan && big) for (i = given; i < plans->n && !plan; i++) if (lay_scene(sc, plans->v[i], 0, 1)) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); }
             cp_subject_clear = 1;
         }
+        if (!plan) s->props_only = 1;          /* the scene checks: no theme's subject laid (read only) */
     }
     thr_ph_mark("lay_scene");
     if (!plan && plans->n) {
