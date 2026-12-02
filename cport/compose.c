@@ -1012,7 +1012,7 @@ static Op **ops_snap(Scene *s, int *n) { Op **v = (Op **)malloc(sizeof(Op *) * (
    thorns, at their own heights, as path steps) */
 static void path_mark(Scene *s, Op **pre, int npre) {
     int i, j, k; for (i = 0; i < s->ops.n; i++) { Op *o = s->ops.v[i]; for (j = 0; j < npre && pre[j] != o; j++) {} if (j < npre) continue;
-        if (o->feat > 0) { for (k = 0; k < npre && pre[k]->feat != o->feat; k++) {} if (k < npre) continue; }          /* a trimmed earlier detail */
+        if (o->feat > 0) { for (k = 0; k < npre && pre[k]->feat != o->feat; k++) {} if (k < npre) { ol_push(&s->path_trim, o); continue; } }          /* a trimmed earlier detail (kept aside for the audit's old count) */
         ol_push(&s->path_ops, o); }
     for (j = 0; j < npre; j++) op_unref(pre[j]); free(pre);
 }

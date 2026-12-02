@@ -136,7 +136,7 @@ void scene_free(Scene *s) {
     if (!s) return;
     free(s->name); free(s->title); free(s->ground);
     geo_unref(s->disc); geo_unref(s->cdisc); geo_unref(s->wash);
-    ol_free(&s->ops); ol_free(&s->base_ops); ol_free(&s->path_ops);
+    ol_free(&s->ops); ol_free(&s->base_ops); ol_free(&s->path_ops); ol_free(&s->path_trim);
     for (i = 0; i < s->gcuts.n; i++) { gl_free(&s->gcuts.v[i].polys); kind_unref(s->gcuts.v[i].kind); }
     free(s->gcuts.v);
     for (i = 0; i < s->tcuts.n; i++) { gl_free(&s->tcuts.v[i].polys); kind_unref(s->tcuts.v[i].kind); }
