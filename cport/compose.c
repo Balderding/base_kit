@@ -955,6 +955,14 @@ static int is_metal(const Kind *k) {
    is three tiers, each narrower than the one under it, so it is round on top instead of one flat slab.
    settings "veins_whole" / "veins_round" (pipeline.c), both on by default. */
 int cp_veins_whole = 0, cp_veins_round = 0;
+/* paths_whole (2026-12-01 review): boards, stones, a paved way and cables on a deck are laid whole too, from the deck up
+   to the top of the highest plate under them plus their own height (no overhang), instead of one piece per plate
+   (steps, notches, gaps at every seam). Not the track (its rails and sleepers keep their heights).
+   subject_clear: the model's space stays in sc->taken while the scene is laid, so the subject is placed clear of it
+   (lay_scene emptied taken first, the subject landed in the space and drop_tall_in took it away whole).
+   settings "paths_whole" / "subject_clear" (pipeline.c), both on by default. */
+int cp_paths_whole = 0, cp_subject_clear = 0;
+#define LAY_FLAT 2          /* lay_up's loose bit 2: a path paths_whole lays whole (P_boards, P_stones, P_way, P_cable) */
 static int is_softpath(const Kind *k) {
     static const char *const V[] = { "tendril", "vein", "root", NULL };
     int i; if (!k || !k->s) return 0;
@@ -1347,7 +1355,7 @@ static Geo *lay_up(Sc *sc, const UpL *in, int nin, int loose) {          /* lay_
     for (i = 0; i < nin; i++) {
         if (!in[i].g || E(in[i].g)) continue;
         L[n].g = LIn(in[i].g, sc->wide); L[n].h = in[i].h;
-        L[n].k = loose ? in[i].k : (in[i].k ? sm_kfix(kind_str(in[i].k))->s : NULL);
+        L[n].k = (loose & 1) ? in[i].k : (in[i].k ? sm_kfix(kind_str(in[i].k))->s : NULL);
         n++;
     }
     for (i = 0; i < n; i++) gl_push(l, L[i].g);
@@ -1379,6 +1387,13 @@ static Geo *lay_up(Sc *sc, const UpL *in, int nin, int loose) {          /* lay_
             for (j = 0; j < rs->n; j++) { GeoList *st = LL(); R_(sm_strips_box(rs->v[j], 3.0, st)); for (k = 0; k < st->n; k++) gl_push(flat, st->v[k]); }
             for (j = 0; j < flat->n; j++) if (wide_d(flat->v[j]) && area(flat->v[j]) > 0.5) gl_push(ps, flat->v[j]);
             if (ps->n) { TPiece *tp = NULL; int nt = 0, q; R_(tprism(s, ps, num_f(L[i].h), kind, &tp, &nt)); for (q = 0; q < nt; q++) geo_unref(tp[q].g); free(tp); }
+            continue;
+        }
+        if (cp_paths_whole && (loose & LAY_FLAT) && npl) {          /* paths_whole: one piece from the deck to the highest plate under it, plus its height */
+            GeoList *qs = g_polys(g), *all = LL(); double zt = H_; Num top;
+            for (k = 0; k < qs->n; k++) if (wide_d(qs->v[k]) && area(qs->v[k]) > 0.5) gl_push(all, qs->v[k]);
+            for (j = 0; j < npl; j++) { Geo *x = LIn(g, pl[j].g); if (x && !g_isempty(x) && area(x) > 0.5 && pl[j].z.v > zt) zt = pl[j].z.v; }
+            if (all->n) R_(pl_up(s, all, num_f(H_), num_f(zt - H_ + L[i].h), kind, &top));
             continue;
         }
         rest = g;
@@ -1497,7 +1512,7 @@ static Geo *P_boards(Sc *sc, Geo *line, PyRandom *rng) {
     L[0].g = U(sd); L[0].h = 0.35; L[0].k = sc->pal.wood;
     L[1].g = pl; L[1].h = 0.7;
     L[1].k = fl && (!strcmp(fl, "board") || !strcmp(fl, "duck") || !strcmp(fl, "plank") || !strcmp(fl, "log") || !strcmp(fl, "drift")) ? fl : sc->pal.wood;
-    return lay_up(sc, L, 2, 0);
+    return lay_up(sc, L, 2, LAY_FLAT);
 }
 static Geo *P_stream(Sc *sc, Geo *line, PyRandom *rng) {
     double w = py_uniform(rng, 2.6, 3.6) * ppow(pmax(1.0, SC.K), 0.3);
@@ -1526,7 +1541,7 @@ static Geo *P_stones(Sc *sc, Geo *line, PyRandom *rng) {
         R_(sc_prism(sc->s, pads, num_f(H_ - 0.12), kind_str(k2), num_f(H_ - 0.8), SC.MINW, 0, out));
     }
     L[0].g = U(dry); L[0].h = 0.4; L[0].k = kind;
-    g = lay_up(sc, L, 1, 1);
+    g = lay_up(sc, L, 1, 1 | LAY_FLAT);
     return g_union(g, U(pads));
 }
 static Geo *P_way(Sc *sc, Geo *line, PyRandom *rng) {
@@ -1536,7 +1551,7 @@ static Geo *P_way(Sc *sc, Geo *line, PyRandom *rng) {
     ps = g_polys(g_diff(strip, U(cuts)));
     for (i = 0; i < ps->n; i++) if (area(ps->v[i]) > 1.5 && g_wide(ps->v[i], 1.2)) gl_push(sl, ps->v[i]);
     L[0].g = U(sl); L[0].h = sc->paved ? 0.45 : 0.3; L[0].k = sc->pal.floor ? sc->pal.floor : sc->pal.stone;
-    return lay_up(sc, L, 1, 0);
+    return lay_up(sc, L, 1, LAY_FLAT);
 }
 static Geo *P_pipe(Sc *sc, Geo *line, PyRandom *rng) {
     GeoList *c = LL(); int64_t n, i; double *us = arange_(2.0, g_len(line), 5.0, &n); UpL L[2];
@@ -1555,7 +1570,7 @@ static Geo *P_cable(Sc *sc, Geo *line, PyRandom *rng) {
         gl_push(out, LA(shp_line_buffer(xy, (int)n, 0.46, SHP_CAP_ROUND, SHP_JOIN_ROUND, 4, 5.0)));
     }
     L[0].g = U(out); L[0].h = 0.4; L[0].k = "cable";
-    return lay_up(sc, L, 1, 0);
+    return lay_up(sc, L, 1, LAY_FLAT);
 }
 static Geo *P_veins(Sc *sc, Geo *line, PyRandom *rng) {
     double L = g_len(line), *us, *u2; int64_t n, i, m; GeoList *parts = LL(); UpL Ly[3];
@@ -1579,7 +1594,7 @@ static Geo *P_veins(Sc *sc, Geo *line, PyRandom *rng) {
     }
     Ly[0].g = U(parts); Ly[0].h = 0.6; Ly[0].k = sc->pal.vein;
     if (cp_veins_round) {          /* veins_round: three tiers, each narrower, so the vein is round on top (a tier too thin to print is dropped by lay_up) */
-        Ly[0].h = 0.3; Ly[1].g = g_buf(Ly[0].g, -0.2); Ly[1].h = 0.45; Ly[1].k = sc->pal.vein; Ly[2].g = g_buf(Ly[0].g, -0.4); Ly[2].h = 0.6; Ly[2].k = sc->pal.vein;
+        Ly[0].h = 0.3; Ly[1].g = g_buf(g_buf(Ly[0].g, -0.2 - SC.MINW / 2), SC.MINW / 2); Ly[1].h = 0.45; Ly[1].k = sc->pal.vein; Ly[2].g = g_buf(g_buf(Ly[0].g, -0.4 - SC.MINW / 2), SC.MINW / 2); Ly[2].h = 0.6; Ly[2].k = sc->pal.vein;          /* each tier opened by MINW: no fin thinner than prints (a thin end keeps tier 1 only) */
         return lay_up(sc, Ly, 3, 0);
     }
     return lay_up(sc, Ly, 1, 0);
@@ -2438,6 +2453,7 @@ static int lay_scene(Sc *sc, KVal *plan, int small, int force) {          /* lay
     Scene *s = sc->s; GeoList *wet = LL(), *ll = LL(); int i, j;
     sc->plan = (ScPlan *)plan; set_pal(sc, plan);
     gl_clear(&sc->bigs); R_(sm_bigs(s, &sc->bigs)); gl_clear(&sc->taken);
+    if (cp_subject_clear && cp_msp) gl_push(&sc->taken, cp_msp);          /* subject_clear: the model's space stays taken (pushed before the scene, emptied here) */
     for (i = 0; i < s->gcuts.n; i++) {
         Kind *k = s->gcuts.v[i].kind;
         if (!(in_wetk(k) || ksame(k, "pit") || ksame(k, "hollow"))) continue;
@@ -2659,7 +2675,16 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
             if (i < given) { kv_push(notes, kv_str("no room for the given plan's subject")); free(src); src = _strdup("table"); }
         }
         if (!plan && big) {
-            for (i = given; i < plans->n; i++) if (lay_scene(sc, plans->v[i], 0, 1)) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); break; }
+            for (i = given; i < plans->n; i++) {
+                int ok = lay_scene(sc, plans->v[i], 0, 1);
+                if (ok) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); break; }
+            }
+        }
+        if (!plan && cp_subject_clear && cp_msp) {          /* subject_clear: no plan's subject found room clear of the model's space: placed as before (a low subject may stay there, a tall one is taken away) */
+            cp_subject_clear = 0;
+            for (i = 0; i < np && !plan; i++) if (lay_scene(sc, plans->v[i], !big, 0)) { plan = plans->v[i]; scene = 1; }
+            if (!plan && big) for (i = given; i < plans->n && !plan; i++) if (lay_scene(sc, plans->v[i], 0, 1)) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); }
+            cp_subject_clear = 1;
         }
     }
     thr_ph_mark("lay_scene");

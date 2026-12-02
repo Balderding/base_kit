@@ -40,6 +40,8 @@
   "metal_whole": true,
   "veins_whole": true,
   "veins_round": true,
+  "paths_whole": true,
+  "subject_clear": true,
   "blight_look": true,
   "objects_amount": 1,
   "cpu_threads": true,
