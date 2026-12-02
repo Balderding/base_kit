@@ -83,7 +83,7 @@ the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes
   only). The floor-detail module (`cport\floorkit`) came from the author's own earlier work and is under this kit's
   licence.
 - **C only.** The old Python kit and its tools are no longer in the repository. Everything is in `bbb_kit.exe`: the
-  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan|patchgeos|packmodels|version`, and `--version`).
+  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan|patchgeos|packmodels|version|styles|importmodels`, and `--version`).
 - The four new looks are on by default; each has its setting (see [Settings](#6-settings-settingsjson)) to turn it off.
 
 ## What is new in 2.5: no more freezes or crashes while building, faster layouts
@@ -794,6 +794,8 @@ The tools, all inside the exe:
 | `bbb_kit.exe --tool scan` | Searches every file going into the repo for words that must not be in it (its word lists stay on the maker's PC) |
 | `bbb_kit.exe --tool patchgeos <geos-src> <out>` | The GEOS build's first step (run by `cport\geos_static\build_geos.cmd`): copies the GEOS source and points its sort, hash and map order at `msvc_stl.h` |
 | `bbb_kit.exe --tool packmodels [--models <folder>]` | Packs the model files `gui\used_models.json` lists (from `models\` or the folder given) into `gui\models.bin`, which the exe build puts inside the exe |
+| `bbb_kit.exe --tool styles [--json]` | The style ids, one a line with a tab and the display name (or a JSON list), from the kit itself |
+| `bbb_kit.exe --tool importmodels --inbox <folder>` | Checks downloaded models before they come into the kit: licence exactly CC0, a source site on the allowlist, a style the kit has, no protected names, every file's size and SHA-256 as its manifest says. Writes `bbb_accepted.tsv`, `bbb_rejected.tsv` and `bbb_ai_review.tsv` (AI-made models, for you to decide) in the inbox |
 
 ## How the builder works
 

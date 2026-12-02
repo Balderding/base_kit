@@ -15,6 +15,7 @@
    Every child process runs hidden: no window, below-normal priority; the gallery's builds on a desktop of their own.
    The kit folder is the exe's folder, or --kit <folder> / BBB_KIT. */
 #include <windows.h>
+#include <bcrypt.h>
 #include <shellapi.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -293,16 +294,9 @@ static void walk(const char *dir, char ***files, int *n, int *cap) {
     FindClose(h);
 }
 static int ends_with_ci(const char *s, const char *e) { size_t a = strlen(s), b = strlen(e); return a >= b && !_stricmp(s + a - b, e); }
-static int tool_scan(int argc, char **argv) {
-    char words_dir[MAX_PATH * 3], p[MAX_PATH * 3], *root = NULL; Pat P[8]; int np = 0, i, nf = 0, cap = 0, hits = 0; char **files = NULL; size_t n;
-    unsigned char *src; const char *env = getenv("SCAN_ROOT");
-    snprintf(words_dir, sizeof words_dir, "%s\\work\\rel", KT_KIT);
-    if (env && *env) root = _strdup(env);
-    for (i = 0; i < argc; i++) {
-        if (!strcmp(argv[i], "--root") && i + 1 < argc) { free(root); root = _strdup(argv[++i]); }
-        else if (!strcmp(argv[i], "--words") && i + 1 < argc) snprintf(words_dir, sizeof words_dir, "%s", argv[++i]);
-    }
-    /* the patterns, from the git-ignored files */
+/* the scan's patterns, from the git-ignored files in words_dir (name, the fixed ones, the setting names): 0 read, 2 missing */
+static int load_pats(const char *words_dir, Pat *P, int *pnp) {
+    char p[MAX_PATH * 3]; size_t n; unsigned char *src; int np = 0;
     snprintf(p, sizeof p, "%s\\..\\name_out.py", words_dir); src = read_all(p, &n);          /* work\name_out.py: beside the words folder */
     { const char *k = src ? strstr((char *)src, "pat = re.compile(rb\"") : NULL, *e = k ? strstr(k + 20, "\")") : NULL;
       if (!e) { say("scan: no name pattern in %s; stopped\n", p); return 2; }
@@ -322,6 +316,23 @@ static int tool_scan(int argc, char **argv) {
       free(alt.s); }
     free(src);
     if (np < 4) { say("scan: scan_fixed.txt must give the email and trademark patterns; stopped\n"); return 2; }
+    *pnp = np; return 0;
+}
+/* the first pattern that hits text (b, n): its kind ("name", "setting name"...), never the matched text; NULL none */
+static const char *text_hit(Pat *P, int np, const unsigned char *b, long n) {
+    int q; for (q = 0; q < np; q++) { long ma, mb; int slow = 0; if (re_next(&P[q].g, b, n, 0, &ma, &mb, &slow)) return P[q].what; }
+    return NULL;
+}
+static int tool_scan(int argc, char **argv) {
+    char words_dir[MAX_PATH * 3], *root = NULL; Pat P[8]; int np = 0, i, nf = 0, cap = 0, hits = 0, lp; char **files = NULL; size_t n;
+    const char *env = getenv("SCAN_ROOT");
+    snprintf(words_dir, sizeof words_dir, "%s\\work\\rel", KT_KIT);
+    if (env && *env) root = _strdup(env);
+    for (i = 0; i < argc; i++) {
+        if (!strcmp(argv[i], "--root") && i + 1 < argc) { free(root); root = _strdup(argv[++i]); }
+        else if (!strcmp(argv[i], "--words") && i + 1 < argc) snprintf(words_dir, sizeof words_dir, "%s", argv[++i]);
+    }
+    if ((lp = load_pats(words_dir, P, &np)) != 0) return lp;
     /* the files */
     if (root) walk(root, &files, &nf, &cap);
     else {
@@ -651,6 +662,229 @@ static int tool_packmodels(int argc, char **argv) {
     return rc ? 1 : 0;
 }
 
+/* ---------------------------------------------------------------- --tool styles (2026-12-02, for pixelhunter: the style
+   list comes from the kit, never hard-coded): one style id a line, a tab and its display name; --json: a JSON list */
+static int tool_styles(int argc, char **argv) {
+    int i, json = argc > 0 && !strcmp(argv[0], "--json");
+    kinds_init();
+    if (json) say("[");
+    for (i = 0; i < KD.nstyles; i++) {
+        const KStyle *s = &KD.styles[i]; char t[128];
+        if (s->title && *s->title) snprintf(t, sizeof t, "%s", s->title); else { snprintf(t, sizeof t, "%s", s->name); if (t[0] >= 'a' && t[0] <= 'z') t[0] = (char)(t[0] - 32); }
+        if (json) say("%s{\"id\": \"%s\", \"name\": \"%s\"}", i ? ", " : "", s->name, t); else say("%s\t%s\n", s->name, t);
+    }
+    if (json) say("]\n");
+    return 0;
+}
+
+/* ---------------------------------------------------------------- --tool importmodels (2026-12-02, plan item 0.9)
+   The checks every model from pixelhunter passes before it may come into the kit. Reads, never writes, pixelhunter's
+   files; writes bbb_accepted.tsv, bbb_rejected.tsv and bbb_ai_review.tsv in the inbox. A model folder is one holding
+   pixelhunter_manifest.tsv (the source of truth; spec in pixelhunter's PLAN-capable.md item 1); a folder without one
+   is checked from the inbox's INDEX.tsv (the 12-01 format), with no file hashes and its AI status unknown.
+   Rejected: a licence not exactly "CC0"; a source host not in IMP_HOSTS (printables.com only with licence id 7 in its
+   evidence); a style the kit does not have; a scan-pattern hit (trademark, setting or name words) in the manifest,
+   SOURCE and LICENSE texts, file names or page; a missing file, or a size or SHA-256 not as the manifest says; a folder
+   not in any pixelhunter_sent_*.tsv or with another manifest_sha256 there; a sent row whose folder is missing.
+   Listed for the user, not accepted: ai_made 1 (AI-generated) or 2 (made with AI-assisted tools), or unknown.
+   Skipped, not read: a folder whose name starts with '.', or holding a PIXELHUNTER_INCOMPLETE marker.
+   bbb_kit.exe --tool importmodels --inbox <folder> [--words <folder>]; exit 0 all accepted or for review, 1 any
+   rejected, 2 the inbox or the patterns could not be read. Converting accepted models for the kit is a later step. */
+typedef struct { const char *host; int need_id7; } ImpHost;
+static const ImpHost IMP_HOSTS[] = { { "grab3d.com", 0 }, { "polyhaven.com", 0 }, { "kenney.nl", 0 }, { "printables.com", 1 } };
+static int sha256_hex(const unsigned char *d, size_t n, char out[65]) {
+    BCRYPT_ALG_HANDLE a = NULL; BCRYPT_HASH_HANDLE h = NULL; unsigned char md[32]; int i, ok = 0;
+    if (BCryptOpenAlgorithmProvider(&a, BCRYPT_SHA256_ALGORITHM, NULL, 0) != 0) return 0;
+    if (BCryptCreateHash(a, &h, NULL, 0, NULL, 0, 0) == 0) {
+        size_t o = 0; ok = 1;
+        while (o < n && ok) { ULONG k = (ULONG)(n - o > 0x40000000 ? 0x40000000 : n - o); if (BCryptHashData(h, (PUCHAR)d + o, k, 0) != 0) ok = 0; o += k; }
+        if (ok && BCryptFinishHash(h, md, 32, 0) != 0) ok = 0;
+        BCryptDestroyHash(h);
+    }
+    BCryptCloseAlgorithmProvider(a, 0);
+    if (ok) { for (i = 0; i < 32; i++) sprintf(out + 2 * i, "%02x", md[i]); out[64] = 0; }          /* safestr-ok: 2 hex digits into a 65-byte buffer */
+    return ok;
+}
+/* a TSV text as rows of cells (tabs and line ends cut in place); rows[0] the header */
+typedef struct { char **c; int n; } TRow;
+static int tsv_rows(char *t, TRow **rows) {
+    int nr = 0, cap = 0; char *l = t;
+    *rows = NULL;
+    while (l && *l) {
+        char *e = strchr(l, '\n'), *c; TRow r = { NULL, 0 }; int cc = 0;
+        if (e) *e = 0; { size_t k = strlen(l); if (k && l[k - 1] == '\r') l[k - 1] = 0; }
+        if (*l) {
+            for (c = l;;) { char *tb = strchr(c, '\t'); if (r.n == cc) { cc = cc ? cc * 2 : 16; r.c = realloc(r.c, sizeof(char *) * (size_t)cc); } r.c[r.n++] = c; if (!tb) break; *tb = 0; c = tb + 1; }
+            if (nr == cap) { cap = cap ? cap * 2 : 64; *rows = realloc(*rows, sizeof(TRow) * (size_t)cap); } (*rows)[nr++] = r;
+        }
+        l = e ? e + 1 : NULL;
+    }
+    return nr;
+}
+static int tsv_col(const TRow *h, const char *name) { int i; for (i = 0; i < h->n; i++) if (!strcmp(h->c[i], name)) return i; return -1; }
+static const char *cell(const TRow *r, int i) { return i >= 0 && i < r->n ? r->c[i] : ""; }
+static void tsv_free(TRow *rows, int n) { int i; for (i = 0; i < n; i++) free(rows[i].c); free(rows); }
+static void tsv_clean(KtBuf *b, const char *s) { for (; *s; s++) { char c = *s == '\t' || *s == '\n' || *s == '\r' ? ' ' : *s; b_add(b, &c, 1); } }
+static const ImpHost *imp_host(const char *h) {
+    size_t i; char t[256]; snprintf(t, sizeof t, "%s", h); for (i = 0; t[i]; i++) t[i] = (char)lc((unsigned char)t[i]);
+    if (!strncmp(t, "www.", 4)) memmove(t, t + 4, strlen(t + 4) + 1);
+    for (i = 0; i < sizeof IMP_HOSTS / sizeof IMP_HOSTS[0]; i++) if (!strcmp(t, IMP_HOSTS[i].host)) return &IMP_HOSTS[i];
+    return NULL;
+}
+static const char *url_host(const char *u, char *out, size_t cap) {
+    const char *p = strstr(u, "://"), *e; size_t k; p = p ? p + 3 : u; e = p; while (*e && *e != '/' && *e != '?' && *e != '#') e++;
+    k = (size_t)(e - p); if (k >= cap) k = cap - 1; memcpy(out, p, k); out[k] = 0; return out;
+}
+static RProg ID7; static int ID7_OK;
+static int has_id7(const char *ev) {          /* the evidence names licence id 7 (CC0 on that site) */
+    long a, b; int slow = 0;
+    if (!ID7_OK) ID7_OK = re_compile("licen[cs]e[ _-]?id\\W{0,3}7\\b", &ID7) ? 1 : -1;
+    return ID7_OK > 0 && re_next(&ID7, (const unsigned char *)ev, (long)strlen(ev), 0, &a, &b, &slow);
+}
+typedef struct { KtBuf acc, rej, ai; int nacc, nrej, nai, nskip; Pat *P; int np; } Imp;
+static void imp_out(Imp *im, int what, const char *folder, const char *style, const char *model, const char *why) {
+    KtBuf *b = what == 0 ? &im->acc : what == 1 ? &im->rej : &im->ai; int *c = what == 0 ? &im->nacc : what == 1 ? &im->nrej : &im->nai;
+    tsv_clean(b, folder); b_str(b, "\t"); tsv_clean(b, style); b_str(b, "\t"); tsv_clean(b, model); b_str(b, "\t"); tsv_clean(b, why); b_str(b, "\n"); (*c)++;
+}
+static const char *imp_text_hit(Imp *im, const char *s) { return text_hit(im->P, im->np, (const unsigned char *)s, (long)strlen(s)); }
+/* SOURCE* / LICENSE* text files in a folder: the first scan-pattern hit, or NULL */
+static const char *imp_source_hit(Imp *im, const char *dir) {
+    char pat[MAX_PATH * 3]; WIN32_FIND_DATAW fd; HANDLE h; wchar_t *w; const char *hit = NULL;
+    snprintf(pat, sizeof pat, "%s\\*", dir); w = wide(pat); h = FindFirstFileW(w, &fd); free(w);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    do { char *nm = narrow(fd.cFileName);
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (!_strnicmp(nm, "SOURCE", 6) || !_strnicmp(nm, "LICENSE", 7) || !_strnicmp(nm, "LICENCE", 7))) {
+            char full[MAX_PATH * 3]; size_t n; unsigned char *b; snprintf(full, sizeof full, "%s\\%s", dir, nm); b = read_all(full, &n);
+            if (b) { hit = text_hit(im->P, im->np, b, (long)n); free(b); }
+        }
+        free(nm);
+    } while (!hit && FindNextFileW(h, &fd));
+    FindClose(h); return hit;
+}
+typedef struct { char folder[MAX_PATH]; char sha[80]; int seen; } SentRow;
+/* one model folder with a manifest: 0 accepted, 1 rejected, 2 for the user (AI) */
+static void imp_folder(Imp *im, const char *inbox, const char *rel, SentRow *sent, int nsent) {
+    char dir[MAX_PATH * 3], mp[MAX_PATH * 3], why[600] = "", sha[65], style[128] = "", model[256] = ""; size_t n; unsigned char *m; TRow *R = NULL; int nr, i, ai = 0;
+    snprintf(dir, sizeof dir, "%s\\%s", inbox, rel); snprintf(mp, sizeof mp, "%s\\pixelhunter_manifest.tsv", dir);
+    m = read_all(mp, &n);
+    if (!m) { imp_out(im, 1, rel, "", "", "manifest unreadable"); return; }
+    if (!sha256_hex(m, n, sha)) { free(m); imp_out(im, 1, rel, "", "", "manifest could not be hashed"); return; }
+    {   int k, found = 0; for (k = 0; k < nsent; k++) if (!_stricmp(sent[k].folder, rel)) { found = 1; sent[k].seen = 1; if (_stricmp(sent[k].sha, sha)) snprintf(why, sizeof why, "manifest_sha256 differs from its pixelhunter_sent row"); }
+        if (!found) snprintf(why, sizeof why, "not in any pixelhunter_sent_*.tsv"); }
+    if (!why[0]) { const char *h = text_hit(im->P, im->np, m, (long)n); if (h) snprintf(why, sizeof why, "the manifest has a %s pattern", h); }
+    nr = tsv_rows((char *)m, &R);
+    if (!why[0] && nr < 2) snprintf(why, sizeof why, "the manifest has no rows");
+    if (!why[0]) {
+        const TRow *H = &R[0]; int cv = tsv_col(H, "format_version"), cm = tsv_col(H, "model"), cs = tsv_col(H, "style"), cf = tsv_col(H, "file"), csh = tsv_col(H, "sha256"), cb = tsv_col(H, "bytes"),
+            cp = tsv_col(H, "page_url"), ch = tsv_col(H, "source_host"), cl = tsv_col(H, "licence"), ce = tsv_col(H, "evidence"), ca = tsv_col(H, "ai_made");
+        if (cv < 0 || cm < 0 || cs < 0 || cf < 0 || csh < 0 || cb < 0 || ch < 0 || cl < 0 || ca < 0) snprintf(why, sizeof why, "the manifest lacks a column of the spec");
+        for (i = 1; i < nr && !why[0]; i++) {
+            const TRow *r = &R[i]; const ImpHost *ho; char fp[MAX_PATH * 3], fs[65]; size_t fn; unsigned char *fd; const char *h;
+            if (strcmp(cell(r, cv), "1")) { snprintf(why, sizeof why, "format_version %s, not 1", cell(r, cv)); break; }
+            if (i == 1) { snprintf(style, sizeof style, "%s", cell(r, cs)); snprintf(model, sizeof model, "%s", cell(r, cm)); }
+            if (strcmp(cell(r, cl), "CC0")) { snprintf(why, sizeof why, "licence \"%s\", not exactly CC0 (%s)", cell(r, cl), cell(r, cf)); break; }
+            if (!(ho = imp_host(cell(r, ch)))) { snprintf(why, sizeof why, "source host %s is not on the allowlist", cell(r, ch)); break; }
+            if (ho->need_id7 && !has_id7(cell(r, ce))) { snprintf(why, sizeof why, "%s without licence id 7 in its evidence", ho->host); break; }
+            if (cp >= 0 && *cell(r, cp)) { char uh[256]; url_host(cell(r, cp), uh, sizeof uh); if (imp_host(uh) != ho) { snprintf(why, sizeof why, "page_url's host is not its source_host"); break; } }
+            if (!kd_style(cell(r, cs))) { snprintf(why, sizeof why, "style \"%s\" is not a style of the kit", cell(r, cs)); break; }
+            if ((h = imp_text_hit(im, cell(r, cf))) != NULL) { snprintf(why, sizeof why, "a file name has a %s pattern", h); break; }
+            if (strchr(cell(r, cf), '\\') || strchr(cell(r, cf), '/') || strstr(cell(r, cf), "..")) { snprintf(why, sizeof why, "file %s is not a plain name in the folder", cell(r, cf)); break; }
+            snprintf(fp, sizeof fp, "%s\\%s", dir, cell(r, cf)); fd = read_all(fp, &fn);
+            if (!fd) { snprintf(why, sizeof why, "file %s is missing", cell(r, cf)); break; }
+            if ((unsigned long long)fn != strtoull(cell(r, cb), NULL, 10)) snprintf(why, sizeof why, "file %s is %llu bytes, the manifest says %s", cell(r, cf), (unsigned long long)fn, cell(r, cb));
+            else if (!sha256_hex(fd, fn, fs) || _stricmp(fs, cell(r, csh))) snprintf(why, sizeof why, "file %s's SHA-256 is not the manifest's", cell(r, cf));
+            free(fd);
+            if (strcmp(cell(r, ca), "0")) ai = ai ? ai : (!strcmp(cell(r, ca), "1") ? 1 : !strcmp(cell(r, ca), "2") ? 2 : 3);
+        }
+    }
+    if (!why[0]) { const char *h = imp_source_hit(im, dir); if (h) snprintf(why, sizeof why, "a SOURCE or LICENSE file has a %s pattern", h); }
+    if (why[0]) imp_out(im, 1, rel, style, model, why);
+    else if (ai) imp_out(im, 2, rel, style, model, ai == 1 ? "ai_made 1: AI-generated" : ai == 2 ? "ai_made 2: made with AI-assisted tools" : "ai_made not 0, 1 or 2");
+    else imp_out(im, 0, rel, style, model, "ok");
+    tsv_free(R, nr); free(m);
+}
+static int imp_has(const char *dir, const char *name) { char p[MAX_PATH * 3]; snprintf(p, sizeof p, "%s\\%s", dir, name); return exists(p); }
+/* the folders under inbox\rel: model folders (with a manifest) checked, the rest walked; '.' folders and INCOMPLETE ones skipped */
+static void imp_walk(Imp *im, const char *inbox, const char *rel, SentRow *sent, int nsent, char ***nomf, int *nn, int *nc) {
+    char pat[MAX_PATH * 3], dir[MAX_PATH * 3]; WIN32_FIND_DATAW fd; HANDLE h; wchar_t *w;
+    snprintf(dir, sizeof dir, "%s%s%s", inbox, *rel ? "\\" : "", rel);
+    snprintf(pat, sizeof pat, "%s\\*", dir); w = wide(pat); h = FindFirstFileW(w, &fd); free(w);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        char *nm = narrow(fd.cFileName), sub[MAX_PATH * 3], subrel[MAX_PATH];
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && strcmp(nm, ".") && strcmp(nm, "..")) {
+            snprintf(sub, sizeof sub, "%s\\%s", dir, nm); snprintf(subrel, sizeof subrel, "%s%s%s", rel, *rel ? "\\" : "", nm);
+            if (nm[0] == '.') { say("skipped (a '.' folder): %s\n", subrel); im->nskip++; }
+            else if (imp_has(sub, "PIXELHUNTER_INCOMPLETE")) { say("skipped (PIXELHUNTER_INCOMPLETE): %s\n", subrel); im->nskip++; }
+            else if (imp_has(sub, "pixelhunter_manifest.tsv")) imp_folder(im, inbox, subrel, sent, nsent);
+            else { int before = *nn; imp_walk(im, inbox, subrel, sent, nsent, nomf, nn, nc);
+                   if (*nn == before && *rel) { WIN32_FIND_DATAW f2; HANDLE h2; char p2[MAX_PATH * 3]; int files = 0; wchar_t *w2;          /* a leaf with files and no manifest: INDEX.tsv's to check */
+                       snprintf(p2, sizeof p2, "%s\\*", sub); w2 = wide(p2); h2 = FindFirstFileW(w2, &f2); free(w2);
+                       if (h2 != INVALID_HANDLE_VALUE) { do { if (!(f2.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) files = 1; } while (!files && FindNextFileW(h2, &f2)); FindClose(h2); }
+                       if (files) { if (*nn == *nc) { *nc = *nc ? *nc * 2 : 32; *nomf = realloc(*nomf, sizeof(char *) * (size_t)*nc); } (*nomf)[(*nn)++] = _strdup(subrel); } } }
+        }
+        free(nm);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+static int tool_importmodels(int argc, char **argv) {
+    char inbox[MAX_PATH * 3] = "", words_dir[MAX_PATH * 3], p[MAX_PATH * 3]; Pat P[8]; int np = 0, i, lp, nsent = 0, scap = 0, nn = 0, nc = 0; Imp im; SentRow *sent = NULL; char **nomf = NULL;
+    snprintf(words_dir, sizeof words_dir, "%s\\work\\rel", KT_KIT);
+    for (i = 0; i < argc; i++) {
+        if (!strcmp(argv[i], "--inbox") && i + 1 < argc) snprintf(inbox, sizeof inbox, "%s", argv[++i]);
+        else if (!strcmp(argv[i], "--words") && i + 1 < argc) snprintf(words_dir, sizeof words_dir, "%s", argv[++i]);
+    }
+    if (!inbox[0] || !exists(inbox)) { say("importmodels: give --inbox <folder> (an existing folder)\n"); return 2; }
+    if ((lp = load_pats(words_dir, P, &np)) != 0) return 2;
+    kinds_init();
+    memset(&im, 0, sizeof im); im.P = P; im.np = np;
+    b_str(&im.acc, "folder\tstyle\tmodel\tnote\n"); b_str(&im.rej, "folder\tstyle\tmodel\twhy\n"); b_str(&im.ai, "folder\tstyle\tmodel\tai\n");
+    {   /* the sent indexes: folder -> manifest_sha256 */
+        WIN32_FIND_DATAW fd; HANDLE h; wchar_t *w; snprintf(p, sizeof p, "%s\\pixelhunter_sent_*.tsv", inbox); w = wide(p); h = FindFirstFileW(w, &fd); free(w);
+        if (h != INVALID_HANDLE_VALUE) { do { char *nm = narrow(fd.cFileName), full[MAX_PATH * 3]; size_t n; unsigned char *t; TRow *R; int nr, cf, cs, k;
+            snprintf(full, sizeof full, "%s\\%s", inbox, nm); t = read_all(full, &n);
+            if (t) { nr = tsv_rows((char *)t, &R); cf = nr ? tsv_col(&R[0], "folder") : -1; cs = nr ? tsv_col(&R[0], "manifest_sha256") : -1;
+                if (cf < 0 || cs < 0) say("importmodels: %s lacks the folder or manifest_sha256 column; its rows are not used\n", nm);
+                else for (k = 1; k < nr; k++) { if (nsent == scap) { scap = scap ? scap * 2 : 128; sent = realloc(sent, sizeof(SentRow) * (size_t)scap); }
+                    snprintf(sent[nsent].folder, sizeof sent[nsent].folder, "%s", cell(&R[k], cf)); { char *c; for (c = sent[nsent].folder; *c; c++) if (*c == '/') *c = '\\'; }
+                    snprintf(sent[nsent].sha, sizeof sent[nsent].sha, "%s", cell(&R[k], cs)); sent[nsent].seen = 0; nsent++; }
+                tsv_free(R, nr); free(t); }
+            free(nm); } while (FindNextFileW(h, &fd)); FindClose(h); }
+    }
+    imp_walk(&im, inbox, "", sent, nsent, &nomf, &nn, &nc);
+    for (i = 0; i < nsent; i++) if (!sent[i].seen) {          /* listed as sent, no manifest folder found there */
+        char d[MAX_PATH * 3]; snprintf(d, sizeof d, "%s\\%s", inbox, sent[i].folder);
+        if (sent[i].folder[0] == '.' || !exists(d)) imp_out(&im, 1, sent[i].folder, "", "", "in a pixelhunter_sent index, but the folder is missing");
+    }
+    if (nn) {          /* folders without a manifest: the 12-01 INDEX.tsv */
+        size_t n; unsigned char *t; TRow *R = NULL; int nr = 0, cs, cn, cf, cp, cl, k, j;
+        snprintf(p, sizeof p, "%s\\INDEX.tsv", inbox); t = read_all(p, &n);
+        if (t) nr = tsv_rows((char *)t, &R);
+        cs = nr ? tsv_col(&R[0], "style") : -1; cn = nr ? tsv_col(&R[0], "name") : -1; cf = nr ? tsv_col(&R[0], "file") : -1; cp = nr ? tsv_col(&R[0], "source_page") : -1; cl = nr ? tsv_col(&R[0], "licence") : -1;
+        for (j = 0; j < nn; j++) {
+            const TRow *r = NULL; char why[400] = "", uh[256]; const ImpHost *ho; const char *h;
+            for (k = 1; k < nr && !r && cf >= 0; k++) { char d[MAX_PATH]; char *s; snprintf(d, sizeof d, "%s", cell(&R[k], cf)); s = strrchr(d, '\\'); if (s) *s = 0; if (!_stricmp(d, nomf[j])) r = &R[k]; }
+            if (!r) snprintf(why, sizeof why, "no manifest and no INDEX.tsv row");
+            else if (strcmp(cell(r, cl), "CC0")) snprintf(why, sizeof why, "licence \"%s\", not exactly CC0", cell(r, cl));
+            else if (!(ho = imp_host(url_host(cell(r, cp), uh, sizeof uh)))) snprintf(why, sizeof why, "source host %s is not on the allowlist", uh);
+            else if (ho->need_id7) snprintf(why, sizeof why, "%s needs a manifest with licence id 7 evidence", ho->host);
+            else if (!kd_style(cell(r, cs))) snprintf(why, sizeof why, "style \"%s\" is not a style of the kit", cell(r, cs));
+            else if ((h = imp_text_hit(&im, cell(r, cn))) != NULL || (h = imp_text_hit(&im, cell(r, cf))) != NULL || (h = imp_text_hit(&im, cell(r, cp))) != NULL) snprintf(why, sizeof why, "the INDEX row has a %s pattern", h);
+            else { char d[MAX_PATH * 3]; snprintf(d, sizeof d, "%s\\%s", inbox, nomf[j]); if ((h = imp_source_hit(&im, d)) != NULL) snprintf(why, sizeof why, "a SOURCE or LICENSE file has a %s pattern", h); }
+            if (why[0]) imp_out(&im, 1, nomf[j], r ? cell(r, cs) : "", r ? cell(r, cn) : "", why);
+            else imp_out(&im, 2, nomf[j], cell(r, cs), cell(r, cn), "no manifest: AI status unknown");
+            free(nomf[j]);
+        }
+        tsv_free(R, nr); free(t); free(nomf);
+    }
+    snprintf(p, sizeof p, "%s\\bbb_accepted.tsv", inbox); if (!write_all(p, im.acc.s, im.acc.n)) say("importmodels: %s could not be written\n", p);
+    snprintf(p, sizeof p, "%s\\bbb_rejected.tsv", inbox); if (!write_all(p, im.rej.s, im.rej.n)) say("importmodels: %s could not be written\n", p);
+    snprintf(p, sizeof p, "%s\\bbb_ai_review.tsv", inbox); if (!write_all(p, im.ai.s, im.ai.n)) say("importmodels: %s could not be written\n", p);
+    say("importmodels: %d accepted, %d rejected, %d for the user (AI), %d skipped; bbb_accepted.tsv, bbb_rejected.tsv, bbb_ai_review.tsv in %s\n", im.nacc, im.nrej, im.nai, im.nskip, inbox);
+    free(im.acc.s); free(im.rej.s); free(im.ai.s); free(sent);
+    return im.nrej ? 1 : 0;
+}
+
 /* ---------------------------------------------------------------- bbb_kit.exe --tool <name> ... */
 int kit_tool_main(void) {
     int n = 0, i, ac = 0, code = 2; LPWSTR *wa = CommandLineToArgvW(GetCommandLineW(), &n); char **av = calloc((size_t)n + 1, sizeof(char *));
@@ -664,7 +898,7 @@ int kit_tool_main(void) {
         if (env && *env) snprintf(KT_KIT, sizeof KT_KIT, "%s", env);
         for (i = 0; i + 1 < ac; i++) if (!strcmp(av[i], "--kit")) { snprintf(KT_KIT, sizeof KT_KIT, "%s", av[i + 1]); memmove(av + i, av + i + 2, sizeof(char *) * (size_t)(ac - i - 2)); ac -= 2; break; }
     }
-    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos|packmodels [--kit <folder>] ...\n");
+    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos|packmodels|version|styles|importmodels [--kit <folder>] ...\n");
     else if (!strcmp(av[0], "scan")) code = tool_scan(ac - 1, av + 1);
     else if (!strcmp(av[0], "statics")) code = statics_check();
     else if (!strcmp(av[0], "release")) code = tool_release();
@@ -673,7 +907,9 @@ int kit_tool_main(void) {
     else if (!strcmp(av[0], "patchgeos")) { extern int patchgeos_main(int, char **, const char *); code = patchgeos_main(ac, av, KT_KIT); }
     else if (!strcmp(av[0], "packmodels")) code = tool_packmodels(ac - 1, av + 1);
     else if (!strcmp(av[0], "version")) { say("bbb_kit %s (commit %s)\n", KIT_VERSION, KIT_COMMIT); code = 0; }
-    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels)\n", av[0]);
+    else if (!strcmp(av[0], "styles")) code = tool_styles(ac - 1, av + 1);
+    else if (!strcmp(av[0], "importmodels")) code = tool_importmodels(ac - 1, av + 1);
+    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels, version, styles, importmodels)\n", av[0]);
     fflush(stdout);
     if (HIDDEN_DESK) CloseDesktop(HIDDEN_DESK);
     return code;
