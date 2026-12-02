@@ -439,7 +439,9 @@ static int near_cb(const void *i1, const void *i2, double *d, void *u) {
 }
 
 /* ------------------------------------------------------------------------------------------------ threads
-   Only with KIT_MESH_THREADS > 1 (mt.h). Not bit-identical to Python: the same surface, noded tile by tile.
+   On every thread count, one included (plan 1.14, 2026-12-02: one thread took the whole-network union instead, which
+   nodes the lines differently, so the base depended on the core count; one thread now runs the tiles inline).
+   Not bit-identical to Python: the same surface, noded tile by tile.
    Step 1 (one network of all cell outlines): every cell lies inside one 12 mm ground tile (Field.tile; later steps
    only split cells), so the outlines are joined per tile, on all threads. Lines well inside their tile (MT_MARGIN from
    its square and from the rim) can meet nothing of another tile and go straight through; the rest, with the rim
@@ -587,7 +589,7 @@ int mesh_from_field(const MeshIn *in, MeshOut *out) {
         cells[nc] = p; crule[nc] = in->cell_rule[i]; nc++;
     }
     T_("precision");
-    int nth = mt_threads(); GEOSGeometry *lines = nth ? mt_lines(cells, nc, nth) : NULL;          /* threads: joined tile by tile */
+    int nth = mt_threads(); GEOSGeometry *lines = mt_lines(cells, nc, nth ? nth : 1);          /* joined tile by tile on any thread count (one: inline) */
     if (!lines) {
         GEOSGeometry **bs = malloc(sizeof(GEOSGeometry *) * (nc ? nc : 1));
         for (int i = 0; i < nc; i++) bs[i] = G.GEOSBoundary_r(gctx, cells[i]);
