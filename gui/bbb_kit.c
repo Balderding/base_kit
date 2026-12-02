@@ -146,7 +146,7 @@ static int colLast;          /* the colour view was last switched on: new built 
    spThr: the height field and the mesh on as many CPU threads as the base needs (off = one core, the proven path). spGpu: the 3D pictures on
    the video card (off = drawn by Windows' software renderer, slower). */
 static int spThr = 1, spGpu = 1;
-/* the live view (docs\superpowers\specs\2026-11-19-live-build-view-design.md), saved in out\bbb_kit.ini. lvView: 0 Small (words, a bar, two
+/* the live view (docs\archive\superpowers\specs\2026-11-19-live-build-view-design.md), saved in out\bbb_kit.ini. lvView: 0 Small (words, a bar, two
    meters), 1 Live card (the base taking shape in its card), 2 Big view (the base being built large, rows over time below). The parts,
    each its own switch: lvCores one bar per core, lvGpu the video card meter, lvShape the base taking shape, lvTime time left,
    lvRows rows over time. lvParts: the Parts panel is open. Read twice a second (timer 3): the core bars are OUR threads only (every process

@@ -15,7 +15,7 @@ It does this in three views the user picks (Small, Live card, Big view). Every p
 
 **Tech:** C (clang, Win32, GDI+, PDH, ntdll), Python 3.15.
 
-**Spec:** `docs/superpowers/specs/2026-11-19-live-build-view-design.md`
+**Spec:** `docs/archive/superpowers/specs/2026-11-19-live-build-view-design.md`
 
 ## Global constraints
 
