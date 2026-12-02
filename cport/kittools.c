@@ -432,6 +432,13 @@ static int zip_write(Zip *z, const char *path) {
     u32(&z->z, 0x06054b50u); u16(&z->z, 0); u16(&z->z, 0); u16(&z->z, (unsigned)z->n); u16(&z->z, (unsigned)z->n); u32(&z->z, (uint32_t)z->cd.n); u32(&z->z, cdo); u16(&z->z, 0);
     ok = write_all(path, z->z.s, z->z.n); free(z->z.s); free(z->cd.s); return ok;
 }
+#ifndef KIT_COMMIT
+#define KIT_COMMIT "?"
+#endif
+#ifndef KIT_VERSION
+#define KIT_VERSION "?"
+#endif
+static const char *const KT_COMMIT = KIT_COMMIT;          /* gui\build.cmd: git's short HEAD, "+changes" when the tree had changes */
 static int tool_release(void) {
     Batch bt; KtBuf o = { 0 }, st = { 0 }; Zip z; size_t n, a = 0; unsigned char *v; char ver[64], zp[MAX_PATH * 3], rel[MAX_PATH * 3], exe[MAX_PATH * 3], gc[MAX_PATH * 3]; int nfiles = 0;
     if (statics_check() != 0) { say("release: --tool statics found shared state the worker threads could race on; fix it or add it, checked, to its allowed list\n"); return 1; }
@@ -439,8 +446,8 @@ static int tool_release(void) {
     v = batch_blob(&bt, "HEAD:VERSION", &n); if (!v) { say("release: no VERSION in HEAD\n"); batch_close(&bt); return 1; }
     { size_t k = n; while (k && (v[k - 1] == '\n' || v[k - 1] == '\r' || v[k - 1] == ' ')) k--; if (k >= sizeof ver) k = sizeof ver - 1; memcpy(ver, v, k); ver[k] = 0; free(v); }
     run_cap("git status --porcelain", NULL, 0, &st);
-    { char *l = st.s; int head = 0; while (l && *l) { char *e = strchr(l, '\n'); if (strncmp(l, "??", 2)) { if (!head) { say("NOTE: these have changes not committed; the zip has their committed version:\n"); head = 1; } say("%.*s\n", (int)(e ? e - l : (long)strlen(l)), l); } l = e ? e + 1 : NULL; } }
-    free(st.s);
+    { char *l = st.s; int head = 0; while (l && *l) { char *e = strchr(l, '\n'); if (strncmp(l, "??", 2)) { if (!head) { say("release: refused, these have changes not committed (commit them first):\n"); head = 1; } say("%.*s\n", (int)(e ? e - l : (long)strlen(l)), l); } l = e ? e + 1 : NULL; }
+      free(st.s); if (head) { batch_close(&bt); return 1; } }          /* 2.7.1: a release is made from a clean tree only */
     if (run_cap("git ls-tree -r -z --name-only HEAD", NULL, 0, &o) != 0) { say("release: git ls-tree failed\n"); batch_close(&bt); return 1; }
     zip_init(&z);
     while (a < o.n) {
@@ -453,8 +460,12 @@ static int tool_release(void) {
     }
     batch_close(&bt); free(o.s);
     snprintf(exe, sizeof exe, "%s\\bbb_kit.exe", KT_KIT); snprintf(gc, sizeof gc, "%s\\gui\\bbb_kit.c", KT_KIT);
-    if (exists(exe) && mtime(exe) >= mtime(gc) - 10000000) { unsigned char *d = read_all(exe, &n); if (d) { zip_add(&z, "bbb_kit/bbb_kit.exe", d, n); free(d); nfiles++; } }
-    else say("NOTE: bbb_kit.exe is missing or older than gui\\bbb_kit.c, so the zip has no window. Run gui\\build.cmd first.\n");
+    {   KtBuf h = { 0 }; wchar_t we[MAX_PATH]; char *me; int same; (void)gc;          /* 2.7.1: the zip's exe is the one running, built from HEAD with no changes (its KIT_COMMIT), not picked by file date */
+        GetModuleFileNameW(NULL, we, MAX_PATH); me = narrow(we); same = !_stricmp(me, exe); free(me);
+        run_cap("git rev-parse --short HEAD", NULL, 0, &h); while (h.n && (h.s[h.n - 1] == '\n' || h.s[h.n - 1] == '\r')) h.s[--h.n] = 0;
+        if (!same || !exists(exe) || !h.s || strcmp(h.s, KT_COMMIT)) { say("release: refused, the zip's exe must be this exe (%s), built from HEAD %s with no changes; this exe says commit %s. Run gui\\build.cmd, then this tool from that exe.\n", exe, h.s ? h.s : "?", KT_COMMIT); free(h.s); return 1; }
+        free(h.s);
+        { unsigned char *d = read_all(exe, &n); if (!d) { say("release: %s could not be read\n", exe); return 1; } zip_add(&z, "bbb_kit/bbb_kit.exe", d, n); free(d); nfiles++; } }
     snprintf(zp, sizeof zp, "%s\\release", KT_KIT); mkdirs(zp);
     snprintf(zp, sizeof zp, "%s\\release\\bbb_kit_%s.zip", KT_KIT, ver);
     if (!zip_write(&z, zp)) { say("release: %s could not be written\n", zp); return 1; }
@@ -646,6 +657,7 @@ int kit_tool_main(void) {
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
     if (!h || h == INVALID_HANDLE_VALUE || GetFileType(h) == FILE_TYPE_UNKNOWN) { if (AttachConsole(ATTACH_PARENT_PROCESS)) { freopen("CONOUT$", "w", stdout); } }          /* run from a console: write to it */
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+    if (n >= 2 && !wcscmp(wa[1], L"--version")) { say("bbb_kit %s (commit %s)\n", KIT_VERSION, KIT_COMMIT); fflush(stdout); return 0; }          /* bbb_kit.exe --version */
     for (i = 2; i < n; i++) av[ac++] = narrow(wa[i]);
     {   wchar_t we[MAX_PATH]; char *e, *sl; const char *env = getenv("BBB_KIT");
         GetModuleFileNameW(NULL, we, MAX_PATH); e = narrow(we); sl = strrchr(e, '\\'); if (sl) *sl = 0; snprintf(KT_KIT, sizeof KT_KIT, "%s", e); free(e);
@@ -660,6 +672,7 @@ int kit_tool_main(void) {
     else if (!strcmp(av[0], "gallery")) code = tool_gallery();
     else if (!strcmp(av[0], "patchgeos")) { extern int patchgeos_main(int, char **, const char *); code = patchgeos_main(ac, av, KT_KIT); }
     else if (!strcmp(av[0], "packmodels")) code = tool_packmodels(ac - 1, av + 1);
+    else if (!strcmp(av[0], "version")) { say("bbb_kit %s (commit %s)\n", KIT_VERSION, KIT_COMMIT); code = 0; }
     else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels)\n", av[0]);
     fflush(stdout);
     if (HIDDEN_DESK) CloseDesktop(HIDDEN_DESK);

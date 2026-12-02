@@ -1961,6 +1961,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmdA, int show) {
         char md[16] = "", st[64] = ""; sscanf(cmdA + 13, " %15s %63s", md, st); if (GetEnvironmentVariableA("BBB_CRASH_LOG", NULL, 0)) SetUnhandledExceptionFilter(crash_note); return pipe_serve(md, st);
     }
     if (!strncmp(cmdA, "--core-", 7)) return bbb_core_main(cmdA);          /* the kit's other C parts: height field + mesh, pictures (cport\core.c); no window */
+    if (!strcmp(cmdA, "--version") || !strncmp(cmdA, "--version ", 10)) { extern int kit_tool_main(void); return kit_tool_main(); }          /* bbb_kit.exe --version: version and commit (cport\kittools.c) */
     if (!strncmp(cmdA, "--tool", 6) && (cmdA[6] == ' ' || !cmdA[6])) { extern int kit_tool_main(void); return kit_tool_main(); }          /* the kit's own tools: scan, statics, release, themes, gallery (cport\kittools.c); no window */
     if (!strncmp(cmdA, "--job ", 6)) {          /* a job without the window: bbb_kit.exe --job choices|build <style> ... (gui_job.py's arguments); its JSON lines on stdout */
         int n = 0, i; LPWSTR *wa = CommandLineToArgvW(GetCommandLineW(), &n); char **av = (char **)calloc((size_t)n + 1, sizeof(char *)); int code;

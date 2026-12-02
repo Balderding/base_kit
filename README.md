@@ -39,6 +39,18 @@ version is always the one marked **Latest** on the [Releases page](https://githu
 download `bbb_kit_<version>.zip` there and unzip it anywhere. If the number in your `VERSION` file is lower than
 the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes the zip.)
 
+## What is new in 2.7.1: the new models in every style, subjects kept, paths in one piece
+
+- **The 2.7 models in every style they fit.** Skull piles, bone piles, skulls and deer skulls are in all 25 styles;
+  columns, ruins, stumps, barrels, crates, pipes and the rest wherever they suit the theme (604 new rows).
+- **The theme's subject stays on the base.** It was placed on the miniature's spot and then taken away, so many bases
+  lost their log, skeleton or dais. It is now placed clear of that spot (`subject_clear`).
+- **Paths in one piece on decks and tiled floors.** Veins, tendrils, roots, boards, stepping stones, paved ways and
+  cables were cut at every plate edge into steps and notches. They are now laid whole (`veins_whole`, `paths_whole`),
+  and veins are round on top (`veins_round`).
+- Each fix has its own setting, on by default; with all four off, bases come out as with the models alone.
+
+
 ## What is new in 2.7: more models for the thinnest styles, one exe all the way down
 
 - **72 new public-domain (CC0) models, 67 new details**, for the six styles that had the fewest. Obelis gets
@@ -71,7 +83,7 @@ the one on that page, yours is an older one. (`bbb_kit.exe --tool release` makes
   only). The floor-detail module (`cport\floorkit`) came from the author's own earlier work and is under this kit's
   licence.
 - **C only.** The old Python kit and its tools are no longer in the repository. Everything is in `bbb_kit.exe`: the
-  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan|patchgeos|packmodels`).
+  window, the builds (`--job`) and the tools (`--tool release|gallery|themes|statics|scan|patchgeos|packmodels|version`, and `--version`).
 - The four new looks are on by default; each has its setting (see [Settings](#6-settings-settingsjson)) to turn it off.
 
 ## What is new in 2.5: no more freezes or crashes while building, faster layouts
