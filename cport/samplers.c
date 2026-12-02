@@ -64,27 +64,29 @@ static int is_empty(const Geo *g) { return shp_is_empty(g->g); }
 static double area(const Geo *g) { return shp_area(g->g); }
 
 /* ======================= id sets ======================= */
-static uint64_t hp(const void *p) { uint64_t x = (uint64_t)(uintptr_t)p; x ^= x >> 33; x *= 0xff51afd7ed558ccdULL; x ^= x >> 33; return x; }
-void sm_ids_add(SmIdSet *s, const void *p) {
-    int64_t i;
-    if (!p) return;
+static uint64_t hp(uint64_t x) { x ^= x >> 33; x *= 0xff51afd7ed558ccdULL; x ^= x >> 33; return x; }
+void sm_ids_add(SmIdSet *s, const Geo *g) {          /* keyed by g->uid (never 0, never reused), not by the address */
+    int64_t i; uint64_t u;
+    if (!g) return;
+    u = g->uid;
     if (!s->t || 2 * (s->n + 1) > s->mask + 1) {
-        int64_t nm = s->t ? 2 * (s->mask + 1) - 1 : 63, j; const void **nt = (const void **)calloc((size_t)(nm + 1), sizeof(void *));
+        int64_t nm = s->t ? 2 * (s->mask + 1) - 1 : 63, j; uint64_t *nt = (uint64_t *)calloc((size_t)(nm + 1), sizeof(uint64_t));
         for (j = 0; s->t && j <= s->mask; j++) if (s->t[j]) { int64_t k = (int64_t)(hp(s->t[j]) & (uint64_t)nm); while (nt[k]) k = (k + 1) & nm; nt[k] = s->t[j]; }
-        free((void *)s->t); s->t = nt; s->mask = nm;
+        free(s->t); s->t = nt; s->mask = nm;
     }
-    i = (int64_t)(hp(p) & (uint64_t)s->mask);
-    while (s->t[i]) { if (s->t[i] == p) return; i = (i + 1) & s->mask; }
-    s->t[i] = p; s->n++;
+    i = (int64_t)(hp(u) & (uint64_t)s->mask);
+    while (s->t[i]) { if (s->t[i] == u) return; i = (i + 1) & s->mask; }
+    s->t[i] = u; s->n++;
 }
-int sm_ids_has(const SmIdSet *s, const void *p) {
-    int64_t i;
-    if (!s->t || !p) return 0;
-    i = (int64_t)(hp(p) & (uint64_t)s->mask);
-    while (s->t[i]) { if (s->t[i] == p) return 1; i = (i + 1) & s->mask; }
+int sm_ids_has(const SmIdSet *s, const Geo *g) {
+    int64_t i; uint64_t u;
+    if (!s->t || !g) return 0;
+    u = g->uid;
+    i = (int64_t)(hp(u) & (uint64_t)s->mask);
+    while (s->t[i]) { if (s->t[i] == u) return 1; i = (i + 1) & s->mask; }
     return 0;
 }
-void sm_ids_free(SmIdSet *s) { free((void *)s->t); memset(s, 0, sizeof *s); }
+void sm_ids_free(SmIdSet *s) { free(s->t); memset(s, 0, sizeof *s); }
 
 /* _cells(s): {id(e[0]) for e in getattr(s, "terr", [])} */
 void sm_cells(const Scene *s, SmIdSet *out) { int i; if (s->has_terr) for (i = 0; i < s->terr.n; i++) sm_ids_add(out, s->terr.v[i].fp); }

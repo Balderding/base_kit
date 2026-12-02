@@ -88,10 +88,13 @@ void sm_focus_exit(SmFocus *keep);
 extern int sm_hook_err;
 
 /* ---------------- removing things ---------------- */
-/* _cells(s): {id(e[0]) for e in s.terr}: a set of handles */
-typedef struct { const void **t; int64_t mask, n; } SmIdSet;
-void sm_ids_add(SmIdSet *s, const void *p);
-int sm_ids_has(const SmIdSet *s, const void *p);
+/* _cells(s): {id(e[0]) for e in s.terr}: a set of geometries by identity. Python's id() is stood in for by Geo.uid,
+   which is never reused in a process: an address is, as soon as a Geo is freed, so a set of addresses taken before a
+   step that frees and makes Geos took a new Geo for an old one whenever the heap handed out the same address
+   (plan 1.14: the same seed gave a different base under load). */
+typedef struct { uint64_t *t; int64_t mask, n; } SmIdSet;
+void sm_ids_add(SmIdSet *s, const Geo *g);
+int sm_ids_has(const SmIdSet *s, const Geo *g);
 void sm_ids_free(SmIdSet *s);
 void sm_cells(const Scene *s, SmIdSet *out);
 int sm_remove(Scene *s, const GeoList *dead);                      /* _remove(s, dead) */
