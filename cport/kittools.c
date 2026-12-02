@@ -885,6 +885,65 @@ static int tool_importmodels(int argc, char **argv) {
     return im.nrej ? 1 : 0;
 }
 
+/* ---------------------------------------------------------------- --tool prove (2026-12-02, in place of work\rest\proof_set.py)
+   A fixed set of bases built hidden, one after another, by this exe (or --exe), each STL's SHA-256 written to
+   out\proof\<name>.tsv; with --base <name> each base is compared with that earlier run (SAME / DIFFERENT).
+   Sets: classic (the old proof set: 25sq 40 100 160 x urban badlands graveyard, seed pf7k2), quick (25 styles x 60 mm
+   x seed pf7k2), full (25 styles x 30 60 100 mm x seeds pf7k2 rv1 k3m9q). The environment passes to every build, so
+   KIT_* switches can be set for a run. Exit 0 all built (and all SAME with --base), 1 a build failed or differed, 2 usage. */
+static const char *PROVE_SEEDS[] = { "pf7k2", "rv1", "k3m9q" };
+static int tool_prove(int argc, char **argv) {
+    const char *set = "quick", *name = NULL, *base = NULL; char exe[MAX_PATH * 3], dir[MAX_PATH * 3], p[MAX_PATH * 3]; int i, s, z, q, nb = 0, bad = 0, same = 0, cmp = 0;
+    const char *SZ[4]; int nsz = 0, nseed = 1, nst = 0; const char *ST[64]; KtBuf out = { 0 }; TRow *B = NULL; int nbr = 0; unsigned char *bt = NULL; size_t bn;
+    { wchar_t we[MAX_PATH]; char *e; GetModuleFileNameW(NULL, we, MAX_PATH); e = narrow(we); snprintf(exe, sizeof exe, "%s", e); free(e); }
+    for (i = 0; i < argc; i++) {
+        if (!strcmp(argv[i], "--set") && i + 1 < argc) set = argv[++i];
+        else if (!strcmp(argv[i], "--name") && i + 1 < argc) name = argv[++i];
+        else if (!strcmp(argv[i], "--base") && i + 1 < argc) base = argv[++i];
+        else if (!strcmp(argv[i], "--exe") && i + 1 < argc) snprintf(exe, sizeof exe, "%s", argv[++i]);
+        else { say("prove: unknown option %s\n", argv[i]); return 2; }
+    }
+    if (!name) { say("bbb_kit.exe --tool prove --name <run> [--set classic|quick|full] [--base <earlier run>] [--exe <bbb_kit.exe>]\n"); return 2; }
+    kinds_init();
+    if (!strcmp(set, "classic")) { static const char *C[] = { "urban", "badlands", "graveyard" }; SZ[0] = "25sq"; SZ[1] = "40"; SZ[2] = "100"; SZ[3] = "160"; nsz = 4; for (i = 0; i < 3; i++) ST[nst++] = C[i]; }
+    else if (!strcmp(set, "quick") || !strcmp(set, "full")) {
+        for (i = 0; i < KD.nstyles && nst < 64; i++) ST[nst++] = KD.styles[i].name;
+        if (!strcmp(set, "quick")) { SZ[0] = "60"; nsz = 1; } else { SZ[0] = "30"; SZ[1] = "60"; SZ[2] = "100"; nsz = 3; nseed = 3; }
+    } else { say("prove: --set is classic, quick or full\n"); return 2; }
+    snprintf(dir, sizeof dir, "%s\\out\\proof", KT_KIT); mkdirs(dir);
+    if (base) { snprintf(p, sizeof p, "%s\\%s.tsv", dir, base); bt = read_all(p, &bn); if (!bt) { say("prove: no earlier run %s\n", p); return 2; } nbr = tsv_rows((char *)bt, &B); }
+    b_str(&out, "style\tsize\tseed\tsha256\tsecs\n");
+    say("prove %s: set %s, %d bases, exe %s%s%s\n", name, set, nst * nsz * nseed, exe, base ? ", against " : "", base ? base : "");
+    for (q = 0; q < nseed; q++) for (z = 0; z < nsz; z++) for (s = 0; s < nst; s++) {
+        const char *seed = !strcmp(set, "classic") ? "pf7k2" : PROVE_SEEDS[q]; char od[MAX_PATH * 3], cmd[MAX_PATH * 4], sh[65] = "NO-STL"; DWORD t0 = GetTickCount(); int rc;
+        snprintf(od, sizeof od, "%s\\%s\\%s_%s_%s", dir, name, ST[s], SZ[z], seed); mkdirs(od);
+        SetEnvironmentVariableA("BBB_OUT_ROOT", od);
+        snprintf(cmd, sizeof cmd, "\"%s\" --job build %s --size %s --picks %s:1", exe, ST[s], SZ[z], seed);
+        rc = run_cap(cmd, NULL, 0, NULL);
+        {   /* the STL under od\picked_*: the newest one */
+            char pat[MAX_PATH * 3], best[MAX_PATH * 3] = ""; WIN32_FIND_DATAW fd; HANDLE h; wchar_t *w; snprintf(pat, sizeof pat, "%s\\picked_*", od); w = wide(pat); h = FindFirstFileW(w, &fd); free(w);
+            if (h != INVALID_HANDLE_VALUE) { do { char *nm = narrow(fd.cFileName); if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) { char sp[MAX_PATH * 3]; WIN32_FIND_DATAW f2; HANDLE h2; wchar_t *w2;
+                    snprintf(sp, sizeof sp, "%s\\%s\\*.stl", od, nm); w2 = wide(sp); h2 = FindFirstFileW(w2, &f2); free(w2);
+                    if (h2 != INVALID_HANDLE_VALUE) { char *n2 = narrow(f2.cFileName); snprintf(best, sizeof best, "%s\\%s\\%s", od, nm, n2); free(n2); FindClose(h2); } }
+                free(nm); } while (FindNextFileW(h, &fd)); FindClose(h); }
+            if (best[0]) { size_t n; unsigned char *d = read_all(best, &n); if (d) { if (!sha256_hex(d, n, sh)) snprintf(sh, sizeof sh, "NO-HASH"); free(d); } }
+        }
+        {   double secs = (GetTickCount() - t0) / 1000.0; const char *was = NULL; int k;
+            if (!strcmp(sh, "NO-STL") || !strcmp(sh, "NO-HASH")) bad++;
+            b_fmt(&out, "%s\t%s\t%s\t%s\t%.1f\n", ST[s], SZ[z], seed, sh, secs); nb++;
+            for (k = 1; k < nbr && !was; k++) if (!strcmp(cell(&B[k], 0), ST[s]) && !strcmp(cell(&B[k], 1), SZ[z]) && !strcmp(cell(&B[k], 2), seed)) was = cell(&B[k], 3);
+            if (base) { cmp++; if (was && !strcmp(was, sh)) same++; else bad++; }
+            say("%-12s %-5s %-6s %.12s %5.1fs exit %d%s\n", ST[s], SZ[z], seed, sh, secs, rc, base ? (was ? (!strcmp(was, sh) ? "  SAME" : "  DIFFERENT") : "  (not in the earlier run)") : "");
+        }
+    }
+    SetEnvironmentVariableA("BBB_OUT_ROOT", NULL);
+    snprintf(p, sizeof p, "%s\\%s.tsv", dir, name); if (!write_all(p, out.s, out.n)) { say("prove: %s could not be written\n", p); bad++; }
+    if (base) say("prove %s: %d/%d byte-identical with %s\n", name, same, cmp, base);
+    say("prove %s: %d bases -> %s\n", name, nb, p);
+    free(out.s); if (B) tsv_free(B, nbr); free(bt);
+    return bad ? 1 : 0;
+}
+
 /* ---------------------------------------------------------------- bbb_kit.exe --tool <name> ... */
 int kit_tool_main(void) {
     int n = 0, i, ac = 0, code = 2; LPWSTR *wa = CommandLineToArgvW(GetCommandLineW(), &n); char **av = calloc((size_t)n + 1, sizeof(char *));
@@ -898,7 +957,7 @@ int kit_tool_main(void) {
         if (env && *env) snprintf(KT_KIT, sizeof KT_KIT, "%s", env);
         for (i = 0; i + 1 < ac; i++) if (!strcmp(av[i], "--kit")) { snprintf(KT_KIT, sizeof KT_KIT, "%s", av[i + 1]); memmove(av + i, av + i + 2, sizeof(char *) * (size_t)(ac - i - 2)); ac -= 2; break; }
     }
-    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos|packmodels|version|styles|importmodels [--kit <folder>] ...\n");
+    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos|packmodels|version|styles|importmodels|prove [--kit <folder>] ...\n");
     else if (!strcmp(av[0], "scan")) code = tool_scan(ac - 1, av + 1);
     else if (!strcmp(av[0], "statics")) code = statics_check();
     else if (!strcmp(av[0], "release")) code = tool_release();
@@ -909,7 +968,8 @@ int kit_tool_main(void) {
     else if (!strcmp(av[0], "version")) { say("bbb_kit %s (commit %s)\n", KIT_VERSION, KIT_COMMIT); code = 0; }
     else if (!strcmp(av[0], "styles")) code = tool_styles(ac - 1, av + 1);
     else if (!strcmp(av[0], "importmodels")) code = tool_importmodels(ac - 1, av + 1);
-    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels, version, styles, importmodels)\n", av[0]);
+    else if (!strcmp(av[0], "prove")) code = tool_prove(ac - 1, av + 1);
+    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels, version, styles, importmodels, prove)\n", av[0]);
     fflush(stdout);
     if (HIDDEN_DESK) CloseDesktop(HIDDEN_DESK);
     return code;
