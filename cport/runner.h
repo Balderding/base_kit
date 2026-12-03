@@ -38,6 +38,7 @@ const char *runner_cfg_text(const char *k);
 int runner_cfg_has(const char *k);
 int runner_threads(void);
 const char *runner_kit(void);
+const char *runner_default_settings(void);          /* the built-in copy of settings.json (DEFAULT_SETTINGS), for --tool settings --check */
 /* the window's Stop: every helper process the runner starts goes into this job object (NULL = none), and a set
    runner_stop starts no new base */
 extern void *runner_job;

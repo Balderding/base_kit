@@ -13,6 +13,7 @@
 #include <ctype.h>
 #include <stdarg.h>
 #include "runner.h"
+#include "settings_table.h"
 #include "mfjoin.h"
 #include "draw2d.h"
 #include "pyx.h"
@@ -171,6 +172,7 @@ static const char DEFAULT_SETTINGS[] =
     " \"style_details_amount\": 0.5, \"objects_amount\": 1, \"cpu_threads\": true, \"video_card\": true, \"max_slenderness\": 3.0, \"miniature\": \"biped\","
     " \"smooth_details\": false, \"organic_rocks\": true}";
 static JV CFG_DEF;
+const char *runner_default_settings(void) { return DEFAULT_SETTINGS; }          /* for --tool settings --check (settings_table.c) */
 static void load_cfg(void) {
     static int done; if (done) return; done = 1;
     jparse(DEFAULT_SETTINGS, &CFG_DEF);

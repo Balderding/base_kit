@@ -9,6 +9,7 @@
      --tool release                             release\bbb_kit_<version>.zip of the last commit (HEAD) + bbb_kit.exe; runs statics first
      --tool themes [--readme]                   the theme table (printed, or written between the markers in docs\HOW-IT-WORKS.md)
      --tool gallery                             fresh example pictures built by this exe, the README's EXAMPLES table, examples\sheet_<version>.png
+     --tool settings [--check]                  docs\GUIDE.md's settings table from cport\settings_table.c; --check: the table against the sources
    The scan's patterns are NOT in this file (a repo scan would find them here): they are read at run time from the
    git-ignored work folder: work\name_out.py (the name pattern), work\rel\scan_fixed.txt ("what<TAB>regex" lines),
    work\rel\scan_words.txt (one regex a line). --words <folder> reads the two .txt files from another folder.
@@ -25,6 +26,7 @@
 #include <time.h>
 #include "draw2d.h"
 #include "kinds.h"
+#include "settings_table.h"
 
 static char KT_KIT[MAX_PATH * 3];
 
@@ -976,7 +978,7 @@ int kit_tool_main(void) {
         if (env && *env) snprintf(KT_KIT, sizeof KT_KIT, "%s", env);
         for (i = 0; i + 1 < ac; i++) if (!strcmp(av[i], "--kit")) { snprintf(KT_KIT, sizeof KT_KIT, "%s", av[i + 1]); memmove(av + i, av + i + 2, sizeof(char *) * (size_t)(ac - i - 2)); ac -= 2; break; }
     }
-    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos|packmodels|version|styles|importmodels|prove [--kit <folder>] ...\n");
+    if (ac < 1) say("bbb_kit.exe --tool scan|statics|release|themes|gallery|patchgeos|packmodels|version|styles|importmodels|prove|settings [--kit <folder>] ...\n");
     else if (!strcmp(av[0], "scan")) code = tool_scan(ac - 1, av + 1);
     else if (!strcmp(av[0], "statics")) code = statics_check();
     else if (!strcmp(av[0], "release")) code = tool_release();
@@ -988,7 +990,8 @@ int kit_tool_main(void) {
     else if (!strcmp(av[0], "styles")) code = tool_styles(ac - 1, av + 1);
     else if (!strcmp(av[0], "importmodels")) code = tool_importmodels(ac - 1, av + 1);
     else if (!strcmp(av[0], "prove")) code = tool_prove(ac - 1, av + 1);
-    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels, version, styles, importmodels, prove)\n", av[0]);
+    else if (!strcmp(av[0], "settings")) code = settings_tool(ac - 1, av + 1, KT_KIT);          /* the settings table: the GUIDE's section 6, --check */
+    else say("no such tool: %s (scan, statics, release, themes, gallery, patchgeos, packmodels, version, styles, importmodels, prove, settings)\n", av[0]);
     fflush(stdout);
     if (HIDDEN_DESK) CloseDesktop(HIDDEN_DESK);
     return code;
