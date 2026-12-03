@@ -191,8 +191,11 @@ static double cfg_num(const char *k, double d) { JV *v = cfg_get(k); return v &&
 static int cfg_bool(const char *k, int d) { JV *v = cfg_get(k); if (!v) return d; if (v->t == 3) return v->d != 0; if (v->t == 4) return v->s[0] != 0; return v->t == 2; }
 static const char *cfg_str(const char *k, const char *d) { JV *v = cfg_get(k); return v && v->t == 4 ? v->s : d; }
 /* run_set.py --supports on|off: CFG["allow_supports"] = a.supports == "on" for this run's checks (-1: not given, settings.json decides) */
+/* 2026-12-02: a switch the user set by hand (KIT_SUPPORTS, KIT_SMOOTH, KIT_ROCKS, KIT_STRENGTH, KIT_PRINTER) is no longer lost:
+   the command-line flag wins, then the hand-set env, then settings.json, then the built-in copy */
+static int env01(const char *k) { const char *e = getenv(k); return e && (!strcmp(e, "0") || !strcmp(e, "1")) ? e[0] == '1' : -1; }          /* a 0/1 switch set by hand, -1 = not set */
 static int SUP_CLI = -1;
-static int allow_supports(void) { return SUP_CLI >= 0 ? SUP_CLI : cfg_bool("allow_supports", 0); }
+static int allow_supports(void) { int e = env01("KIT_SUPPORTS"); return SUP_CLI >= 0 ? SUP_CLI : e >= 0 ? e : cfg_bool("allow_supports", 0); }
 static int JOIN_CLI = -1;          /* --join on|off: supports on, the shells joined into the base as one solid (mfjoin.h, Manifold) */
 static int supports_join(void) { return JOIN_CLI >= 0 ? JOIN_CLI : cfg_bool("supports_join", 1); }
 static int SMALL_CLI = -1, STRICT_CLI = -1;          /* --smaller on|off, --strict on|off (mfjoin.h, Manifold) */
@@ -200,12 +203,12 @@ static int smaller_files(void) { return SMALL_CLI >= 0 ? SMALL_CLI : cfg_bool("s
 static int strict_check(void) { return STRICT_CLI >= 0 ? STRICT_CLI : cfg_bool("strict_check", 1); }
 static int on_off(const char *v) { return !strcmp(v, "on") ? 1 : !strcmp(v, "off") ? 0 : -1; }
 static int SMOOTH_CLI = -1;          /* --smooth on|off: smooth details (cport\smooth3d.c), settings "smooth_details" */
-static int smooth_details(void) { return SMOOTH_CLI >= 0 ? SMOOTH_CLI : cfg_bool("smooth_details", 0); }
+static int smooth_details(void) { int e = env01("KIT_SMOOTH"); return SMOOTH_CLI >= 0 ? SMOOTH_CLI : e >= 0 ? e : cfg_bool("smooth_details", 0); }
 static void theme_arg(const char *s, char *out, size_t cap) { size_t i; snprintf(out, cap, "%s", s); for (i = 0; out[i]; i++) if (out[i] == '+') out[i] = ' '; }          /* --theme fenced+plot: the window joins the words with + */
 static double STRENGTH_CLI = -1;          /* --strength x: style strength (settings "style_strength", 0.25 to 2.5, 1 standard) */
-static double strength(void) { double v = STRENGTH_CLI > 0 ? STRENGTH_CLI : cfg_num("style_strength", 1.0); return v >= 0.25 && v <= 2.5 ? v : 1.0; }
+static double strength(void) { const char *e = getenv("KIT_STRENGTH"); double v = STRENGTH_CLI > 0 ? STRENGTH_CLI : e && *e ? strtod(e, NULL) : cfg_num("style_strength", 1.0); return v >= 0.25 && v <= 2.5 ? v : 1.0; }
 static int ROCKS_CLI = -1;          /* --rocks on|off: organic rocks (cport\rocks3d.c), settings "organic_rocks" */
-static int organic_rocks(void) { return ROCKS_CLI >= 0 ? ROCKS_CLI : cfg_bool("organic_rocks", 1); }          /* on by default since 2026-11-21 (plan B step 4) */
+static int organic_rocks(void) { int e = env01("KIT_ROCKS"); return ROCKS_CLI >= 0 ? ROCKS_CLI : e >= 0 ? e : cfg_bool("organic_rocks", 1); }          /* on by default since 2026-11-21 (plan B step 4) */
 /* shells to join into the base: supports on (with its join switch), or smooth details / organic rocks with supports off */
 static int join_shells(void) { return allow_supports() ? supports_join() : (smooth_details() || organic_rocks()); }
 
@@ -1726,8 +1729,8 @@ static int job_build(Args *a, const char *style) {
         if (on_off(smooth) >= 0) es[ne++] = (EnvSet){ "KIT_SMOOTH", on_off(smooth) ? "1" : "0" };
         if (on_off(rocks) >= 0) es[ne++] = (EnvSet){ "KIT_ROCKS", on_off(rocks) ? "1" : "0" };
         { const char *nmo = opt(a, "--name", ""); if (nmo[0]) NAME_CLI = nmo; }
-        { const char *pr = opt(a, "--printer", ""); static char pb[16]; snprintf(pb, sizeof pb, "%s", pr[0] ? pr : cfg_str("printer", "fdm")); _putenv_s("KIT_PRINTER", pb); es[ne++] = (EnvSet){ "KIT_PRINTER", pb }; }          /* review N1 */
-        { const char *st = opt(a, "--strength", ""); static char sb[32]; if (st[0]) STRENGTH_CLI = strtod(st, NULL); snprintf(sb, sizeof sb, "%g", strength()); es[ne++] = (EnvSet){ "KIT_STRENGTH", sb }; }
+        { const char *pr = opt(a, "--printer", ""); static char pb[16]; const char *pe = getenv("KIT_PRINTER"); snprintf(pb, sizeof pb, "%s", pr[0] ? pr : pe && *pe ? pe : cfg_str("printer", "fdm")); _putenv_s("KIT_PRINTER", pb); es[ne++] = (EnvSet){ "KIT_PRINTER", pb }; }          /* review N1 */
+        { const char *st = opt(a, "--strength", ""); static char sb[32]; STRENGTH_CLI = st[0] ? strtod(st, NULL) : -1; snprintf(sb, sizeof sb, "%g", strength()); es[ne++] = (EnvSet){ "KIT_STRENGTH", sb }; }
         { static char thb[128]; theme_arg(opt(a, "--theme", ""), thb, sizeof thb); if (thb[0]) es[ne++] = (EnvSet){ "KIT_THEME", thb }; }          /* only this theme (the window's theme picker) */
         rs.envw = env_block(es, ne);
         SUP_CLI = !strcmp(sup, "on") ? 1 : !strcmp(sup, "off") ? 0 : -1;          /* --supports: CFG allow_supports for the checks */
