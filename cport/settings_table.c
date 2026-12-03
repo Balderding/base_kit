@@ -593,8 +593,9 @@ static int st_check(const char *kit) {
         if (s->json && s->builtin && !st_same(s->type, s->json, s->builtin)) { st_say("  note  %s: settings.json %s, DEFAULT_SETTINGS %s\n", s->name, s->json, s->builtin); notes++; }
         if (s->json && !s->builtin && s->read) { st_say("  note  %s: in settings.json (%s), not in DEFAULT_SETTINGS; without settings.json the code's fallback %s is used\n", s->name, s->json, s->code ? s->code : "(none)"); notes++; }
         if ((s->json || s->builtin) && st_literal(s->code) && !st_same(s->type, s->json ? s->json : s->builtin, s->code)) { st_say("  note  %s: the code falls back to %s, settings.json / DEFAULT_SETTINGS say %s\n", s->name, s->code, s->json ? s->json : s->builtin); notes++; }
-        if (!s->read && (s->json || s->builtin)) { st_say("  note  %s: in %s, but the C kit never reads it\n", s->name, s->json ? "settings.json" : "DEFAULT_SETTINGS"); notes++; }
-        if (!s->read && s->guide) { st_say("  note  %s: in the GUIDE, but the C kit never reads it\n", s->name); notes++; }
+        /* a setting the C kit never reads stays in the files (users' files keep it), and its GUIDE row must say so */
+        if (!s->read && (!s->guide || strncmp(s->guide, "Not read", 8))) { st_say("  FAIL  %s: the C kit never reads it, but its GUIDE row does not start with \"Not read\"\n", s->name); bad++; }
+        if (s->read && s->guide && !strncmp(s->guide, "Not read", 8)) { st_say("  FAIL  %s: the C kit reads it, but its GUIDE row says \"Not read\"\n", s->name); bad++; }
         if (s->env && R[i].nolit[0]) { st_say("  note  %s: %s reads it without %s\n", s->name, R[i].nolit, s->env); notes++; }
     }
     /* the GUIDE: its table is the one this table writes */
