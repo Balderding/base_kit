@@ -1137,7 +1137,7 @@ static void build_once(RunSet *rs, Bridge *br, int n, const char *variant, Built
         for (int g = 0; g < sc.ntc; g++) fprintf(kf, " tc %s np=%d\n", sc.tc[g].kind ? sc.tc[g].kind : "?", sc.tc[g].np); fclose(kf); } }
     diag_stage(&m, name, "mesh");
     mesh_merge(&m); diag_stage(&m, name, "merge");
-    int fk_on = cfg_bool("floor_detail", 0), fk_blight = 0;
+    const char *fde = getenv("KIT_FLOOR_DETAIL"); int fk_on = fde && (!strcmp(fde, "0") || !strcmp(fde, "1")) ? fde[0] == '1' : cfg_bool("floor_detail", 0), fk_blight = 0;          /* KIT_FLOOR_DETAIL: as every other look's switch (--all-new-off) */
     if (!fk_on && !strcmp(rs->style, "blight")) {          /* the blight look: blight's ground is every other style's floor gone rotten, so it gets the
                                                               floor kit's decayed real floors (rotten duckboards, sunken rails, rusted grates and lids,
                                                               flooded ruts ...) and, in half of the open ground, its wet sludge, even with the floor kit off */
