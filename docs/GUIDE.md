@@ -45,6 +45,22 @@ Good to know:
   once (GEOS 3.14.1 and Manifold 3.5.4 as static libraries), then `gui\build.cmd` (clang with the MinGW headers).
   The exe imports only Windows' own DLLs.
 
+### The GUICy face (a test build)
+
+`gui\build.cmd` with `BBB_UI=gy` set builds the same window drawn by GUICy, the kit's own GUI library, instead of
+GDI+. It needs the GUICy repo (`GUICY_DIR`, default a `guicy` folder beside this repo's folder) and takes `guicy.h` from the commit named in
+`gui\guicy_pin.txt`. The normal build (GDI+) needs no GUICy, and it is the one in the release zip. What is different
+in the GUICy face:
+
+- **Alt+Space opens the window menu** (Restore, Move, Size, Minimize, Maximize, Close), as in other Windows
+  programs. Earlier GUICy face builds kept Alt+Space, and no menu opened.
+- Alt+F4 closes the window. Any other Alt key, a lone Alt and F10 do nothing (no menu, no beep): the window has no
+  menu bar.
+- The kit's own keys are the same as in the normal window. The pixel look and its keys L, T and F are not in this
+  face, and the chosen things are green, not teal.
+- The design seed box has a right-click menu: Undo, Redo, Cut, Copy, Paste, Delete, Select all. Shift+F10 or the
+  menu key opens it while the box has the caret.
+
 ## The drawing and the finished base
 
 Every base is saved with the drawing the kit laid out (`<name>_2d.png`) beside its STL and its 3D picture. Below:
