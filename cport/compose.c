@@ -1332,6 +1332,10 @@ static void subject_builder(const char *name, const ScPal *pal, FtBuildFn *fn, v
    only (no fallback into the space). BBB_SUBJ_LOG=<file> appends a line for what happened on each base.
    settings "subject_ring" (pipeline.c). */
 int cp_subject_ring = 0;
+/* subject_ring's last resort (2026-12-03, MCP's ruling): when no ring place and no other theme fits, the old inside
+   fallback is tried, but the subject must last: cp_ring_fb says it was used, and mk_make builds the base again with
+   cp_ring_nofb set (props only) if no piece of the subject is left at the end */
+int cp_ring_fb = 0, cp_ring_nofb = 0;
 static FILE *subj_log(void) {          /* BBB_SUBJ_LOG (else BBB_DBG_GROW): the subject_ring notes, opened for each line */
     const char *e = getenv("BBB_SUBJ_LOG"); if (!e || !*e) e = getenv("BBB_DBG_GROW");
     return e && *e ? fopen(e, "a") : NULL;
@@ -2810,6 +2814,7 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
     given = plans->n;
     RX(cp_pick_plans(style, mixr, mm, (int)n, plans)); thr_ph_mark("init + plans");
     ts = ft_true_scale();
+    cp_ring_fb = 0;          /* subject_ring: the inside fallback not used yet on this base */
     cp_msp = NULL;          /* none unless this base is true size from 25 mm (never left from the last base) */
     if (ft_obj_scale() > 0 && mm >= 24.9) {          /* true size (2026-11-20; every size from 25 mm since 11-21: a cart stood where the figure goes): the model's space marked before the scene, so its subject and props keep out of it */
         double mr, hx, hy; int bx = ft_model_space(mm, sc->R, CPC.kit_mini, cp_model_room, &mr, &hx, &hy); Geo *clear = bx ? g_box(-hx, -hy, hx, hy) : g_ptbuf(0, 0, mr, 24); GeoList nk = { 0 };
@@ -2831,12 +2836,14 @@ static int compose_body(Scene *s, const char *style, PyRandom *mixr, PyRandom *r
                 if (ok) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); break; }
             }
         }
-        if (!plan && cp_subject_clear && cp_msp && !cp_subject_ring) {          /* subject_clear: no plan's subject found room clear of the model's space: placed as before (a low subject may stay there, a tall one is taken away) */
+        if (!plan && cp_subject_clear && cp_msp && cp_subject_ring && !cp_ring_nofb) cp_ring_fb = 1;          /* subject_ring: the old inside fallback, last of all (mk_make builds the base again without it if the subject does not last) */
+        if (!plan && cp_subject_clear && cp_msp && (!cp_subject_ring || cp_ring_fb)) {          /* subject_clear: no plan's subject found room clear of the model's space: placed as before (a low subject may stay there, a tall one is taken away) */
             cp_subject_clear = 0;
             if (getenv("BBB_DBG_GROW")) { FILE *df = fopen(getenv("BBB_DBG_GROW"), "a"); if (df) { fprintf(df, "subject_clear: no plan's subject fits clear of the model's space; placed as before\n"); fclose(df); } }
             for (i = 0; i < np && !plan; i++) if (lay_scene(sc, plans->v[i], !big, 0)) { plan = plans->v[i]; scene = 1; }
             if (!plan && big) for (i = given; i < plans->n && !plan; i++) if (lay_scene(sc, plans->v[i], 0, 1)) { plan = plans->v[i]; scene = 1; kv_push(notes, kv_str("big pieces cut back to make room")); }
             cp_subject_clear = 1;
+            if (cp_ring_fb && plan) { char w[32]; FILE *f = subj_log(); s->kept_inside = 1; ring_w(sc, w, sizeof w); if (f) { fprintf(f, "subject kept inside the model space (as before): %s %g mm %s, ring %s\n", sc->style, sc->mm, KS_(KG(plan, "subject"), "name"), w); fclose(f); } }
         }
         if (!plan) s->props_only = 1;          /* the scene checks: no theme's subject laid (read only) */
     }

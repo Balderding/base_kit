@@ -213,7 +213,7 @@ int au_scene(Scene *s, const char *style, int n, double mm, const char *theme, F
     /* ---- the line */
     fprintf(out, "{\"style\": "); json_str(out, style); fprintf(out, ", \"n\": %d, \"mm\": %g, \"theme\": ", n, mm); json_str(out, theme ? theme : "");
     fprintf(out, ", \"pieces\": %d", np);
-    fprintf(out, ", \"subject_gone\": %d, \"metal_cut\": %d, \"path_steps\": %d, \"props_only\": %d, \"path_steps_old\": %d", s->subj_ops0 > 0 && subj_now == 0, s->metal_cut, path_steps, s->props_only, path_steps_old);
+    fprintf(out, ", \"subject_gone\": %d, \"metal_cut\": %d, \"path_steps\": %d, \"props_only\": %d, \"path_steps_old\": %d, \"kept_inside\": %d", s->subj_ops0 > 0 && subj_now == 0, s->metal_cut, path_steps, s->props_only, path_steps_old, s->kept_inside);
     for (i = 0; i < NCHK; i++) {
         fprintf(out, ", \"%s\": %d, \"%s_who\": {", CN[i], C[i].n, CN[i]);
         for (j = 0; j < C[i].nb; j++) { if (j) fputs(", ", out); json_str(out, C[i].b[j].who); fprintf(out, ": %d", C[i].b[j].n); }

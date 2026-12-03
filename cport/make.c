@@ -92,6 +92,15 @@ Scene *mk_make(const char *style, int n, CpOut *out, int *err) {
         thr_ph_mark("mk: compose finish + release");
         cp_fnl_free(&fns); mk_style_fns_free(&F);
         if (r < 0) { *err = r; scene_free(s); return NULL; }
+        {   extern int cp_ring_fb, cp_ring_nofb; int q, left = 0;          /* subject_ring: the inside fallback's subject did not last: the base again, props only (never placed, then taken away) */
+            for (q = 0; q < s->ops.n; q++) if (s->ops.v[q]->fname && !strcmp(s->ops.v[q]->fname, "subject")) left++;
+            if (cp_ring_fb && s->kept_inside && !left) {
+                const char *lf = getenv("BBB_SUBJ_LOG"); FILE *f = lf && *lf ? fopen(lf, "a") : NULL;
+                if (f) { fprintf(f, "subject inside the model space did not last: built again, props only\n"); fclose(f); }
+                scene_free(s); cp_out_free(out); cp_ring_nofb = 1; s = mk_make(style, n, out, err); cp_ring_nofb = 0;
+                return s;
+            }
+        }
         {   const char *af = getenv("BBB_AUDIT");          /* the check: one JSON line per laid-out base (audit.h) */
             if (af && *af) { FILE *f = fopen(af, "a"); if (f) { au_scene(s, style, n, SC.base_mm, out ? out->theme : NULL, f); fclose(f); } }
         }

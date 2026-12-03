@@ -115,6 +115,7 @@ typedef struct Scene {
        the path's ops (references), metal pieces cut by a detail above them at the end */
     int subj_ops0; OpList path_ops; int metal_cut;
     int props_only;
+    int kept_inside;                      /* subject_ring: the subject kept inside the model space by the old fallback (read only) */
     OpList path_trim;                     /* ops of earlier details that lay_path only trimmed (the audit's old-rule count, read only) */                       /* the scene was tried and no theme's subject laid (subject_ring's count) */
 } Scene;
 
