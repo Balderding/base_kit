@@ -264,10 +264,21 @@ proof run (`--tool prove ...`) turns off every newer look at once (the rows mark
 | `touching_tolerance_mm` | 0.005 | The same for an outline that touches another piece, in mm |
 | `step_limit_secs` | 15 | Only shown in the run's log; the C kit applies no limit per step |
 | `base_limit_secs` | 180 | A build that runs longer is stopped and retried |
-| `mesh_keep_running` | true | The builder stays running between bases. false = one process per base. No effect since the kit is in C (2.0): it is not read |
+| `mesh_keep_running` | true | Not read: no effect since the kit is in C (2.0). It was: the builder stays running between bases; false = one process per base |
 | `batch_limit_mins` | 300 | A whole run stops after this long |
 | `stop_if_fail_fraction` | 0.25 | A run stops early if this share of bases is flagged |
 | `max_dropped_pieces` | 4 | More dropped pieces than this fails the attempt |
+| `designer` | (object) | Not read: the old Python kit's planner settings (an object). Kept in settings.json so files that have it still load |
+| `solidcraft_cli` | `solidcraft-cli` | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `slow_step_secs` | 60 | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `step_limit_per_command_secs` | 1.5 | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `trim_limit_secs` | 10 | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `chamfer_budget_secs` | 45 | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `merge_joins` | true | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `merge_chunk` | 12 | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `join_on_parent` | true | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `engine` | `mesh` | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
+| `models_download` | true | Not read: a setting of the old Python kit. Kept in the built-in copy so settings files that have it still load |
 <!-- end of the settings table -->
 
 
