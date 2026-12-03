@@ -1347,11 +1347,15 @@ static void ring_w(Sc *sc, char *b, size_t n) {          /* the ring's width (ro
     else if (!cp_mbox) snprintf(b, n, "%.1f", ro - cp_mrad);
     else snprintf(b, n, "%.1f-%.1f", ro - pmax(cp_mhx, cp_mhy), ro - pmin(cp_mhx, cp_mhy));
 }
+static void ring_ext(Geo *foot, double th, double *e) {          /* a footprint in the ring's frame at angle th: radial min, max, then along the ring min, max */
+    Geo *t = LA(shp_rotate(foot->g, -LF_DEGREES(th), SHP_ORIGIN_POINT, 0.0, 0.0, 0)); double bb[4];
+    g_bounds(t, bb); e[0] = bb[0]; e[1] = bb[2]; e[2] = bb[1]; e[3] = bb[3];
+}
 static int subj_ring_hit; static double subj_ring_k;          /* the last place_subject: placed in the ring, at this share of its planned size */
 
 /* ================================================================ the subject */
 static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /* place_subject(sc, plan, small, force) */
-    KVal *sub = KG(plan, "subject"), *pth = KG(plan, "path"); double R = sc->R, k0, seed, kks[3]; int edge, past, ki, oi, i, noffs, pass, npass;
+    KVal *sub = KG(plan, "subject"), *pth = KG(plan, "path"); double R = sc->R, k0, seed, kks[4]; int edge, past, ki, oi, i, noffs, pass, npass;
     FtBuildFn build = NULL; void *bctx = NULL; KVal *offs[8]; KVal off_lit[4]; static const double OL[4] = { 0.3, 0.15, 0.42, 0.0 };
     const char *name = KS_(sub, "name");
     subject_builder(name, &sc->pal, &build, &bctx);
@@ -1360,11 +1364,11 @@ static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /*
     past = strcmp(KS_(pth, "kind"), "none") != 0 && !strcmp(KS_(pth, "route"), "past");
     offs[0] = KG(sub, "offset"); noffs = 1;
     for (i = 0; i < 4; i++) { if (fabs(OL[i] - KN(offs[0])) > 0.06) { memset(&off_lit[i], 0, sizeof off_lit[i]); off_lit[i].t = KV_FLOAT; off_lit[i].f = OL[i]; offs[noffs++] = &off_lit[i]; } }
-    kks[0] = k0; kks[1] = 0.8 * k0; kks[2] = 0.62 * k0;
+    kks[0] = k0; kks[1] = 0.8 * k0; kks[2] = 0.62 * k0; kks[3] = 0.5 * k0;          /* (0.5: subject_ring's ring pass only) */
     subj_ring_hit = 0; subj_ring_k = 1.0;
     npass = cp_subject_ring && cp_subject_clear && cp_msp && !edge ? 2 : 1;          /* subject_ring: a second pass, in the ring, after every old try */
     for (pass = 0; pass < npass; pass++)
-    for (ki = 0; ki < 3; ki++) {
+    for (ki = 0; ki < (pass ? 4 : 3); ki++) {          /* subject_ring: the ring also at half size, never smaller */
         double kk = kks[ki]; int nof = edge || pass ? 1 : noffs;
         for (oi = 0; oi < nof; oi++) {
             double off = edge ? 0.0 : pass ? 0.0 : KN(offs[oi]);
@@ -1380,10 +1384,24 @@ static int place_subject(Sc *sc, KVal *plan, int small, int force) {          /*
                 else unit_(p0[0] - c[0], p0[1] - c[1], front);
                 py_seed_float(&br, seed);
                 g = call_build(build, bctx, c[0], c[1], py_atan2(front[1], front[0]), &br, kk, &foot, &lay);
+                if (pass && g == 0 && foot && !E(foot)) {          /* subject_ring: its long side along the ring, its depth centred in it (built again, same seed) */
+                    double ext[4], ri = ring_ri(th), ro = ring_ro(sc), a = py_atan2(front[1], front[0]); int q;
+                    for (q = 0; q < 2; q++) {
+                        ring_ext(foot, th, ext);          /* ext: radial min, max; along the ring min, max */
+                        if (q == 0 && ext[1] - ext[0] > ext[3] - ext[2] + 0.01) { a += PI / 2; front[0] = py_cos(a); front[1] = py_sin(a); }          /* deeper than long: turned a quarter */
+                        else if (fabs((ext[0] + ext[1]) / 2 - (ri + ro) / 2) > 0.05) { r += (ri + ro) / 2 - (ext[0] + ext[1]) / 2; off = r / R; c[0] = r * py_cos(th); c[1] = r * py_sin(th); }          /* its depth centred in the ring */
+                        else continue;
+                        lyl_free(&lay); geo_unref(foot); memset(&lay, 0, sizeof lay); foot = NULL;
+                        py_seed_float(&br, seed);
+                        g = call_build(build, bctx, c[0], c[1], a, &br, kk, &foot, &lay);
+                        if (g != 0 || !foot || E(foot)) break;
+                    }
+                }
                 if (g == SC_ERR) { char w[300]; snprintf(w, sizeof w, "subject %s", name); cp_log(sc, w); lyl_free(&lay); geo_unref(foot); return 0; }
                 if (g == 1 || !foot || E(foot)) { lyl_free(&lay); geo_unref(foot); ly_pop(mark); continue; }
                 LAG(foot);
                 solid = LIn(solid_of(&lay, 0.0), sc->wide);
+                if (pass && intersects(solid, cp_msp) && area(LIn(solid, cp_msp)) > 0.1) { lyl_free(&lay); ly_pop(mark); continue; }          /* subject_ring: no part of it reaches into the model's space */
                 if (small && area(foot) > 0.30 * PI * R * R) { lyl_free(&lay); return 0; }
                 if (!fits(sc, foot, solid, edge, force)) { lyl_free(&lay); ly_pop(mark); continue; }                if (force) carve(sc->s, solid);
                 { KVal *h = kv_get(sub, "height"); if (!place_(sc, foot, &lay, h ? KN(h) : 1.0)) { lyl_free(&lay); return 0; } }
@@ -2632,6 +2650,7 @@ static void outcrops(Sc *sc) {
         test = g_buf(foot, 0.6);
         if (area(LIn(foot, sc->disc)) < 0.75 * area(foot)) ok = 0;
         if (ok && cp_msp && intersects(g_buf(foot, 1.0), cp_msp)) ok = 0;
+        if (ok && cp_subject_ring && sc->subj && !E(sc->subj) && intersects(g_buf(foot, 1.0), sc->subj)) ok = 0;          /* subject_ring: not over the subject in the ring (an outcrop cleared a pool's low pads away) */
         for (i = 0; ok && i < sc->bigs.n; i++) if (intersects(sc->bigs.v[i], test)) ok = 0;
         for (i = 0; ok && i < s->ops.n; i++) {          /* clear of the other standing details (not the ground) */
             Op *o = s->ops.v[i];
