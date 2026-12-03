@@ -1,5 +1,5 @@
 /* pyexact.h: the Python 3.15 / numpy 2.5.4 behaviour the scene code depends on, bit for bit (pyexact.c).
-   Proven against C:\Python315 + numpy on random inputs: work\cscene\pyexact (prove_*.py, pxtest.dll).
+   Proven against Python 3.15 + numpy on random inputs: work\cscene\pyexact (prove_*.py, pxtest.dll).
 
    1. numpy:   np_arange (float and int dtype), np_linspace, the meshgrid + disc mask + column_stack of
                scenes._bare_grid, np_minimum / np_minimum_at, np_argmax / np_argmin (first index, NaN wins).

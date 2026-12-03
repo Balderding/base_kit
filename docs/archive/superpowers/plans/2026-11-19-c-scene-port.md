@@ -5,19 +5,19 @@ Asked 2026-11-19 evening by balderding: "convert everything to C and use agents"
 code must give byte-identical geometry to the Python, proven routine by routine.
 
 ## Rules for every agent (read all of them)
-- Work only in O:\bases. Scratch files, test DLLs, proof scripts and outputs go in O:\bases\work\cscene\<your part>\.
-- NEVER delete or overwrite files you did not create in this task. Never touch O:\bases\bbb_kit.exe or
-  O:\bases\bbbcore.dll (the user's window is running). Build your own DLLs into your work folder.
+- Work only in the repo folder. Scratch files, test DLLs, proof scripts and outputs go in work\cscene\<your part>\.
+- NEVER delete or overwrite files you did not create in this task. Never touch the repo's bbb_kit.exe or
+  bbbcore.dll (the user's window is running). Build your own DLLs into your work folder.
 - Do not commit, push or install anything. Nothing on C: (no pip installs, no downloads to C:).
 - New .exe files are blocked by the PC's security rule (ASR): build test code as a DLL and call it from Python with
   ctypes (see cport\bbbcore.c, cmesh.py, cstone.py).
-- Compiler: `call O:\appsnotonc\llvm\env.cmd` then clang %CLANG_FLAGS% with `-O2 -ffp-contract=off -fno-fast-math`
+- Compiler: `call <tools>\llvm\env.cmd` then clang %CLANG_FLAGS% with `-O2 -ffp-contract=off -fno-fast-math`
   (exact floats: no fused multiply-add, no fast-math). Write build steps into a .cmd file and run it with
-  `cmd //c "O:\\...\\x.cmd"` from bash (bash heredocs mangle backslashes: write files with the Write tool).
-- Python: C:\Python315\python.exe; shapely 2.2.0 with GEOS 3.14.1. The C code loads THAT same geos_c DLL
+  `cmd //c "<repo>\\...\\x.cmd"` from bash (bash heredocs mangle backslashes: write files with the Write tool).
+- Python: <tools>\python315\python.exe; shapely 2.2.0 with GEOS 3.14.1. The C code loads THAT same geos_c DLL
   (cport\geos_dyn.c; add any GEOS function you need to the GEOS_FNS list in cport\geos_dyn.h), so a GEOS call made
-  from C gives exactly what shapely gives. GEOS 3.14.1 source for reading: O:\appsnotonc\geos-src. shapely source:
-  C:\Users\balderding\AppData\Roaming\Python\Python315\site-packages\shapely.
+  from C gives exactly what shapely gives. GEOS 3.14.1 source for reading: <tools>\geos-src. shapely source:
+  the shapely folder in that Python's site-packages.
 - Python's random: cport\pyrandom.h (bit for bit). Python-exact maths (round, hypot, UCRT cos/sin/atan2...):
   cport\pyx.h. numpy results that feed geometry must be reproduced operation by operation (or handed over from
   Python, like gg._CSX in cstone.py).
@@ -64,7 +64,7 @@ built and proven now; that call is the last Python left and goes when G4-G11 lan
 ## 2026-11-19 night: ONE SELF-CONTAINED EXE (balderding: "The c exe has to run from anywhere and have everything it needs inside of it")
 - bbb_kit.exe alone, copied to any folder on any Windows PC, makes choices and builds: no Python, no shapely DLL,
   no model folder, no settings file needed (a settings.json beside it may override the built-in defaults).
-- GEOS: GEOS 3.14.1 compiled from O:\appsnotonc\geos-src straight into the exe (static), proven byte-identical to
+- GEOS: GEOS 3.14.1 compiled from <tools>\geos-src straight into the exe (static), proven byte-identical to
   shapely's geos_c.dll with the shp proof (79 calls) and the mesh/field proofs. Owner: agent "geosstatic"
   (cport\geos_static\ build files, cport\geos_dyn.c gets a static mode only through a new file it owns).
 - Model packs: only the files the kit uses, packed and compressed inside the exe (a resource), read in memory; no

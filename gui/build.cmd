@@ -3,7 +3,7 @@ rem builds bbb_kit.exe: the window AND the whole kit in C (cport\*.c: the job ru
 rem the height field, the mesher, the pictures), into the kit folder. One self-contained exe: GEOS 3.14.1 is linked in
 rem (cport\geos_static, built by its build_geos.cmd; geos_link.c), the model packs are a resource (bbb_kit.rc), -static
 rem takes libstdc++ / libgcc / winpthread in: it imports only Windows' own DLLs and runs from any folder.
-rem Needs clang with the MinGW headers: cport\tools.cmd sets that up from the tools folder (TOOLS, X:\tools). Close a running bbb_kit.exe
+rem Needs clang with the MinGW headers: cport\tools.cmd sets that up from the tools folder (TOOLS, default: tools beside this repo's folder). Close a running bbb_kit.exe
 rem first. The C parts must give bit-identical numbers to Python: no fast-math, no fused multiply-add.
 rem   build.cmd            -> ..\bbb_kit.exe
 rem   build.cmd <out.exe>  -> that file instead (a test build)
