@@ -1879,6 +1879,7 @@ static void app_char(HWND h, WPARAM w) {
         else if ((w == '[' || w == ']') && !sizeMulti) { int z = selSize + (w == ']' ? 1 : -1); if (z < 0) z = NSIZES - 1; if (z >= NSIZES) z = 0;          /* U3: [ and ] step through the sizes */
             if (z < NROUND) act(H_SIZE, z); else if (z < NROUND + NOVAL) act(H_OVAL, z - NROUND); else act(H_SQ, z - NROUND - NOVAL); }
 }
+static LRESULT (WINAPI *defProc)(HWND, UINT, WPARAM, LPARAM) = DefWindowProcW;          /* the window's default handling; the Alt+Space test (uicheck.c) watches it */
 static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l);
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {          /* applog: the message being handled, for the hang watchdog */
     LONG pm = alMsg; DWORD pt = alMsgTick, t0 = GetTickCount(), dt; LRESULT r;
@@ -2010,7 +2011,7 @@ static LRESULT CALLBACK proc_in(HWND h, UINT m, WPARAM w, LPARAM l) {
     case 0x02E0: { RECT *r = (RECT *)l; SetWindowPos(h, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE); redraw(); return 0; }          /* WM_DPICHANGED: moved to a monitor with another scaling */
     case WM_DESTROY: if (hJob) TerminateJobObject(hJob, 1); if (!selftest) ini(1); PostQuitMessage(0); return 0;
     }
-    return DefWindowProcW(h, m, w, l);
+    return defProc(h, m, w, l);
 }
 #include "uicheck.c"          /* the UI check of --resizetest (BBB_TEST_UICHECK) */
 static LONG WINAPI crash_note(EXCEPTION_POINTERS *ep) {          /* BBB_CRASH_LOG: where a helper crashed (code, address, offset in this exe), then the usual end */
@@ -2094,6 +2095,12 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmdA, int show) {
     if (selftest == 4) mv_open();          /* --modelstest: the Models window (its timer writes the pictures and quits) */
     if (selftest) { char e[8]; if (GetEnvironmentVariableA("BBB_TEST_LOOK", e, sizeof e) >= 3) { lookPix = e[0] == '1'; lookTex = e[1] == '1'; lookFont = e[2] == '1'; } }          /* a test may ask for another look: 3 digits, pixel textures font */
     if (selftest == 2) {          /* --resizetest: make the window larger, then as small as it will go, and write down what it became */
+        if (GetEnvironmentVariableA("BBB_TEST_ALTSPACE", NULL, 0)) {          /* Alt+Space reaches DefWindowProc, so the window menu opens (uicheck.c); the GUICy face with GUICy on the window */
+#ifdef BBB_GY
+            gyOn = gy_attach(hMain); alog("GUICy face: gy_attach %s", gyOn ? "took the window" : "failed"); gy_frames();
+#endif
+            return altspace_check();
+        }
         FILE *o; WCHAR q[MAX_PATH]; RECT a, b2, c2; LONG st = GetWindowLongW(hMain, GWL_STYLE); int i;
         GetClientRect(hMain, &a); SetWindowPos(hMain, NULL, 0, 0, a.right + S(520), a.bottom + S(300), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); GetClientRect(hMain, &b2);
         for (i = 0; i < 26; i++) { memset(&cells[i], 0, sizeof(Cell)); cells[i].state = ST_NONE; cells[i].n = i + 1; cells[i].tier = 4; cells[i].picked = i % 5 == 0; SCOPY(cells[i].seed, "test"); swprintf(cells[i].theme, 64, L"sample %d", i + 1); }

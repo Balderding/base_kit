@@ -49,3 +49,41 @@ static void ui_check(const WCHAR *tag) {
     fprintf(f, "clicked %d, no change %d, layout problems %d\n", nclick, nnochange, bad);
     fclose(f);
 }
+/* the Alt+Space check (2026-12-03), part of --resizetest when BBB_TEST_ALTSPACE is set: Alt+Space must reach DefWindowProc, which
+   opens the window's own menu (Restore, Move, Size, Minimize, Maximize, Close). GUICy before a8db1dc took WM_SYSKEYDOWN and
+   WM_SYSCHAR itself, so the menu never opened in the GUICy face. Hidden: the keys are sent to the kit's own test window (off
+   screen, never shown active) with SendMessage: no SendInput, no real keyboard, no focus or foreground change. The window menu
+   itself is not opened (it is a modal loop): the test's default procedure counts SC_KEYMENU and stops there. In the GUICy face
+   the window has GUICy on it (gy_attach) and every key goes through gy_event first, as in use. Writes <shot>.altspace.txt;
+   exit 0 when all pass, 1 when not. */
+static int asKey, asChar, asMenu, asOther;
+static LRESULT WINAPI as_def(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_SYSKEYDOWN && w == VK_SPACE) asKey++;
+    else if (m == WM_SYSCHAR && w == ' ') asChar++;
+    else if (m == WM_SYSCOMMAND && (w & 0xFFF0) == SC_KEYMENU) { if (l == ' ') asMenu++; else asOther++; return 0; }          /* the window menu would open here */
+    return DefWindowProcW(h, m, w, l);
+}
+static int altspace_check(void) {
+    WCHAR p[MAX_PATH]; FILE *f; int ok, face = 0; LPARAM lp = 0x20390001;          /* repeat 1, scan code 0x39 (Space), Alt held (bit 29) */
+    HWND fg0 = GetForegroundWindow(), fg1;
+#ifdef BBB_GY
+    face = gyOn;
+#endif
+    defProc = as_def;
+    SendMessageW(hMain, WM_SYSKEYDOWN, VK_SPACE, lp);
+    SendMessageW(hMain, WM_SYSCHAR, ' ', lp);          /* what TranslateMessage makes of the key down */
+    SendMessageW(hMain, WM_SYSKEYUP, VK_SPACE, lp | (LPARAM)0xC0000000);
+    defProc = DefWindowProcW;
+    fg1 = GetForegroundWindow();
+    ok = asKey == 1 && asChar == 1 && asMenu == 1 && fg1 != hMain;
+    swprintf(p, MAX_PATH, L"%ls.altspace.txt", stShot); f = _wfopen(p, L"w");
+    if (f) {
+        fprintf(f, "face %s\n", face ? "GUICy (attached)" : "GDI+");
+        fprintf(f, "%s DefWindowProc got WM_SYSKEYDOWN VK_SPACE (%d)\n", asKey == 1 ? "PASS" : "FAIL", asKey);
+        fprintf(f, "%s DefWindowProc got WM_SYSCHAR ' ' (%d)\n", asChar == 1 ? "PASS" : "FAIL", asChar);
+        fprintf(f, "%s DefWindowProc got WM_SYSCOMMAND SC_KEYMENU ' ', the window menu (%d; other SC_KEYMENU %d)\n", asMenu == 1 ? "PASS" : "FAIL", asMenu, asOther);
+        fprintf(f, "%s the window never came to the front (foreground before %s, after %s)\n", fg1 != hMain ? "PASS" : "FAIL", fg0 == hMain ? "ours" : "not ours", fg1 == hMain ? "ours" : "not ours");
+        fprintf(f, "%s\n", ok ? "ALL PASS" : "SOME FAIL"); fclose(f);
+    }
+    return ok ? 0 : 1;
+}
