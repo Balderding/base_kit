@@ -170,7 +170,12 @@ static const char DEFAULT_SETTINGS[] =
     " \"join_on_parent\": true, \"engine\": \"mesh\", \"mesh_keep_running\": true, \"big_base_height_factor\": 1.5, \"scenes\": true,"
     " \"scenery_scale\": 1, \"object_size\": 3, \"model_room\": 1, \"drawing_2d\": true, \"models_download\": true, \"no_bare_ground\": true, \"style_details\": true,"
     " \"style_details_amount\": 0.5, \"objects_amount\": 1, \"cpu_threads\": true, \"video_card\": true, \"max_slenderness\": 3.0, \"miniature\": \"biped\","
-    " \"smooth_details\": false, \"organic_rocks\": true}";
+    " \"smooth_details\": false, \"organic_rocks\": true,"
+    /* 2026-12-02: the keys settings.json has and this copy lacked, with the values the code fell back to (the same), so the
+       exe alone behaves as the exe with settings.json beside it (--tool settings --check) */
+    " \"below_normal_priority\": true, \"floor_detail\": false, \"floor_detail_mix\": 0, \"floor_detail_count\": 0, \"floor_detail_margin_mm\": 0.6,"
+    " \"natural_shapes\": true, \"track_by_size\": true, \"metal_whole\": true, \"veins_whole\": true, \"veins_round\": true, \"paths_whole\": true,"
+    " \"subject_clear\": true, \"subject_ring\": false, \"blight_look\": true}";
 static JV CFG_DEF;
 const char *runner_default_settings(void) { return DEFAULT_SETTINGS; }          /* for --tool settings --check (settings_table.c) */
 static void load_cfg(void) {
