@@ -9,6 +9,8 @@ Back to the [README](../README.md).
   no base in the proof set loses its subject; it stays off until the before/after sheet is picked, and the trails it
   brings onto deck plates are fixed.
 - The same seed gives the same base under any load and on any number of cores.
+- The proof's `path_steps` no longer counts a subject's own tiers or a boardwalk's two rails as steps (no base
+  changes).
 
 
 ## What is new in 2.7.1: the new models in every style, fewer subjects lost, paths in one piece
