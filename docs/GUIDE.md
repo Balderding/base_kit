@@ -48,7 +48,8 @@ Good to know:
 ### The GUICy face (a test build)
 
 `gui\build.cmd` with `BBB_UI=gy` set builds the same window drawn by GUICy, the kit's own GUI library, instead of
-GDI+. It needs the GUICy repo (`GUICY_DIR`, default a `guicy` folder beside this repo's folder) and takes `guicy.h` from the commit named in
+GDI+. It needs your GUICy checkout (`GUICY_DIR`; the repo is github.com/Balderding/guicy, and by default the build looks for a
+`guicy` folder beside this repo's folder) and takes `guicy.h` from the pinned commit named in
 `gui\guicy_pin.txt`. The normal build (GDI+) needs no GUICy, and it is the one in the release zip. What is different
 in the GUICy face:
 

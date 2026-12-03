@@ -45,13 +45,14 @@ set KIT=%CP%\runner.c %CP%\draw2d.c %CP%\pipeline.c %CP%\stylefns.c %CP%\make.c 
 rem BBB_NK=1: the window's Nuklear face (gui\nk\PLAN.md), still one exe: Nuklear is compiled in
 set NKF=
 if "%BBB_NK%"=="1" set NKF=-DBBB_NK -Ink nk\nk_ui.c -lshlwapi
-rem BBB_UI=gy: the window drawn by GUICy (work\PLAN-guicy-port.md). GUICy is private and stays out of this public repo:
-rem guicy.h is taken from the GUICy repo (GUICY_DIR, default a guicy folder beside this repo's folder) at the commit in gui\guicy_pin.txt, into the
-rem git-ignored gui\guicy\. Without the GUICy repo this build stops and says so; the default (GDI+) build needs no GUICy.
+rem BBB_UI=gy: the window drawn by GUICy (work\PLAN-guicy-port.md). GUICy is its own repo
+rem (github.com/Balderding/guicy): guicy.h is taken from your GUICy checkout (GUICY_DIR, default: a guicy folder beside
+rem this repo's folder) at the pinned commit in gui\guicy_pin.txt, into the git-ignored gui\guicy\. Without the checkout
+rem this build stops and says so; the default (GDI+) build needs no GUICy.
 if "%GUICY_DIR%"=="" set GUICY_DIR=%~dp0..\..\guicy
 if not "%BBB_UI%"=="gy" goto noguicy
 set /p GYPIN=<"%~dp0guicy_pin.txt"
-if not exist "%GUICY_DIR%\.git" (echo BBB_UI=gy needs the private GUICy repo in %GUICY_DIR% [set GUICY_DIR]. The normal build needs no GUICy. & exit /b 1)
+if not exist "%GUICY_DIR%\.git" (echo BBB_UI=gy needs a checkout of the GUICy repo [github.com/Balderding/guicy] in %GUICY_DIR% [set GUICY_DIR to it]. The normal build needs no GUICy. & exit /b 1)
 if not exist "%~dp0guicy" mkdir "%~dp0guicy"
 git -C "%GUICY_DIR%" show %GYPIN%:guicy.h > "%~dp0guicy\guicy.h" || (echo GUICy commit %GYPIN% [gui\guicy_pin.txt] is not in %GUICY_DIR%. & exit /b 1)
 set NKF=-DBBB_GY -I"%~dp0guicy"
