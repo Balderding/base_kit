@@ -76,7 +76,7 @@ models. They are free and in the public domain (Creative Commons Zero, CC0: anyo
 The window (`bbb_kit.exe`) is the easy way: see [The window](#the-window-bbb_kitexe). The same builds without the window:
 
 ```
-bbb_kit.exe --job build <style> [--count N] [--size MM] [--detail 1|2|3|4] [--seed word] [--theme name]
+bbb_kit.exe --job build <style> [--count N] [--size MM] [--detail 1|2|3|4] [--seed word] [--theme name] [--all-new-off]
 ```
 
 | Command | What you get |
@@ -177,11 +177,25 @@ A base that fails any check is rebuilt as a new variant, up to 4 attempts.
 
 Everything is optional.
 
+The table below is written from `cport\settings_table.c`, the one place every setting is described (its default, its
+environment switch, the version it came in): `bbb_kit.exe --tool settings` writes it, and
+`bbb_kit.exe --tool settings --check` checks that `settings.json`, the kit's built-in copy of it and the C code say the
+same as that file (it prints each mismatch and exits 1). `--all-new-off` on a build (`bbb_kit.exe --job build ...`) or a
+proof run (`--tool prove ...`) turns off every newer look at once (the rows marked `new_feature` in that file, such as
+`metal_whole`, `natural_shapes` and `subject_clear`): it sets each one's `KIT_<NAME>=0`, exactly as setting them by hand.
+
+<!-- settings table: written by bbb_kit.exe --tool settings from cport\settings_table.c; change it there -->
 | Setting | Default | What it does |
 |---|---|---|
 | `scenes` | true | Every base is one place with a theme. false = details wherever there is room (the kit before scenes) |
+| `scenery_scale` | 1 | The figure size the objects are made for: 3 (32 mm), 2.6 (28 mm), 1.4 (15 mm) or 1 (classic: every base a whole small scene). `--scale` wins |
+| `figure_scale_from_mm` | 50 | Bases under this size (mm) always get the classic look, whatever figure size is chosen |
+| `object_size` | 3 | Size of the things on top: 3 = true size beside a 32 mm figure, 1 or under = the classic sizes, 4.5 = chunky. `--obj` and the window's Size of things on top win |
+| `model_room` | 1 | Makes the model's space in the middle of a base of 40 mm and up larger or smaller |
+| `objects_amount` | 1 | The share of the things standing on a base that is kept (0.33 = a third); the ground itself is never cut |
 | `big_base_height_factor` | 1.5 | Bases of 60 mm and up may carry detail this much taller (3.3 mm x 1.5) |
 | `out_folder` | `out` | Where runs are saved |
+| `live` | false | true = one base built at a time (as if `workers` were 1). `--workers` wins |
 | `workers` | "auto" | Bases built at the same time ("auto" = half the CPU cores, at most 4, in `bbb_kit.exe`; or a number) |
 | `below_normal_priority` | true | The building runs below normal priority, so a game or other program in front keeps the CPU; idle cores still go to the kit |
 | `cpu_threads` | true | One base's height field and mesh on as many CPU threads as it needs, up to every thread the PC has, in C (a number = that many threads; false = one core, the proven path). The window's CPU threads switch wins |
@@ -214,6 +228,8 @@ Everything is optional.
 | `blight_look` | true | Blight as every other world gone rotten: wet, rusty colours; the floor kit's decayed real floors (rotten duckboards, sunken rails and cobbles, rusted grates and lids, burst pipes, flooded ruts) and its wet sludge in half the open ground, even with `floor_detail` off; no rune circles, rune stones, eyes or ritual pieces (a rune ring becomes a fetid pool, the "rune circle" theme a sunken wreck). False: blight as before |
 | `ground_grain` | true | Grain on the open ground and ground-like patches (mud, earth, sand ...), times the style strength. Water stays smooth, and objects keep their own tops (`grain_by_ground`: false grains every flat top) |
 | `organic_rocks` | true | Rocks shaped as real stone: rounded, chipped, layered or split, with chips and pits; about half lean |
+| `outcrops` | true | From 50 mm up, 1 to 3 outcrops of stone or crystal stand at the rim, outside the model's space. false = none |
+| `smooth_details` | false | Rounded objects made as smooth shells (`cport\smooth3d.c`) and joined into the base. `--smooth` wins |
 | `track_by_size` | true | Bigger bases get the bigger real track a place that size would have, still at true size: the 18 in tub track under 80 mm, a 2 ft line from 80 mm (mine), a 3 ft main line on heavier rail from 130 mm (every style). False: the same track on every size, as before |
 | `metal_whole` | true | A narrow piece of metal on the top (a rail, a pipe, a girder walk) is never cut in half by something else: a big piece in its way is cut back round it (by the whole track width where it stands high over a rail, like a doorway), a small loose one is taken away. False: the metal is cut round the other pieces, as before |
 | `veins_whole` | true | A vein, tendril or root path on a deck (infestation's hex plates) is laid in one piece, not cut at every plate edge into steps and notches. It still keeps clear of the pool and the subject |
@@ -221,8 +237,10 @@ Everything is optional.
 | `paths_whole` | true | Boards, stepping stones, a paved way and cables on a deck or tiled floor are laid in one piece, up to the highest plate under them, not cut at every plate edge into steps and notches |
 | `subject_clear` | true | The theme's subject (a log, a skeleton, a dais) is placed clear of the miniature's spot, instead of landing in it and being taken away. If no subject fits clear, it is placed as before |
 | `subject_ring` | false | The theme's subject is also tried in the free ring between the miniature's spot and the rim (smaller if it must be). If it fits nowhere, the style's other themes are tried, smallest subject first; if none fits, a low subject may still stand in the spot as before, only when it lasts there; otherwise the base has props only, never a subject placed and then taken away |
+| `drawing_2d` | true | The drawing of each base from above (`_2d.png` beside its STL), to check the 3D against |
 | `side_picture` | true | A level side view of each picked base (`_side.png` beside its STL): the real edge and how tall things stand |
 | `file_name` | `{style}_{size}mm_{theme}_{seed}_{n}` | The picked files' names. Also `{date}`. Only letters, digits, - and _ are kept. `--name` wins |
+| `allow_supports` | false | Things may hang over (rounder barrels, arching ribs); the print then needs supports. false = every base prints without supports. `--supports` and the window's Allow overhangs switch win |
 | `supports_join` | true | With supports on, the objects are joined into the base as one solid (Manifold), pieces in the air left out. false = each object its own shell. The window's Join switch wins |
 | `video_card` | true | 3D pictures drawn by the video card (Direct3D 11; Windows' software renderer if there is no card). false = drawn without the video card. The window's Video card switch wins |
 | `max_attempts` | 4 | Tries per base before it is flagged |
@@ -232,15 +250,25 @@ Everything is optional.
 | `min_difference_pct` | 15 | A new base must differ at least this much from each of the last `compare_last`. 0 turns the check off |
 | `compare_last` | 10 | How many earlier bases of the theme each new one is compared with |
 | `extra_details` | true | Add random extras from the detail library (about 30 per theme) |
+| `style_details` | true | The style's own extra details are added |
+| `style_details_amount` | 0.5 | How many of the style's own details a base gets (more with a higher number) |
+| `no_bare_ground` | true | Bare open ground is filled with small rocks and rubble, so no top is left bare |
 | `random_mix` | true | Random layout and feature mix per base. false = fixed mix per number |
 | `always_new` | true | Fresh seed and folder every run. false = the same designs every time |
 | `chamfer_rocks` | true | Chamfered tops on rocks, slabs and mounds |
 | `chamfer_grates` | true | Small chamfer on grate slots |
+| `base_first` | true | The base is built first and the details on it. false = the older order: the top trimmed at the rim last (see `true_circle_rim`) |
+| `true_circle_rim` | true | With `base_first` false: the top is trimmed at the rim by a true circle |
+| `group_pieces` | true | Pieces of the same kind are built together as one group. false = each piece on its own |
+| `sketch_tolerance_mm` | 0.03 | How far an outline may move when it is simplified for the build, in mm |
+| `touching_tolerance_mm` | 0.005 | The same for an outline that touches another piece, in mm |
+| `step_limit_secs` | 15 | Only shown in the run's log; the C kit applies no limit per step |
 | `base_limit_secs` | 180 | A build that runs longer is stopped and retried |
-| `mesh_keep_running` | true | The builder stays running between bases. false = one process per base |
+| `mesh_keep_running` | true | The builder stays running between bases. false = one process per base. No effect since the kit is in C (2.0): it is not read |
 | `batch_limit_mins` | 300 | A whole run stops after this long |
 | `stop_if_fail_fraction` | 0.25 | A run stops early if this share of bases is flagged |
 | `max_dropped_pieces` | 4 | More dropped pieces than this fails the attempt |
+<!-- end of the settings table -->
 
 
 ## 7. If something goes wrong
@@ -277,5 +305,6 @@ The tools, all inside the exe:
 | `bbb_kit.exe --tool patchgeos <geos-src> <out>` | The GEOS build's first step (run by `cport\geos_static\build_geos.cmd`): copies the GEOS source and points its sort, hash and map order at `msvc_stl.h` |
 | `bbb_kit.exe --tool packmodels [--models <folder>]` | Packs the model files `gui\used_models.json` lists (from `models\` or the folder given) into `gui\models.bin`, which the exe build puts inside the exe |
 | `bbb_kit.exe --tool styles [--json]` | The style ids, one a line with a tab and the display name (or a JSON list), from the kit itself |
-| `bbb_kit.exe --tool prove --name <run> [--set classic\|quick\|full] [--base <earlier run>]` | Builds a fixed set of bases hidden (classic: 12; quick: every style at 60 mm; full: every style at 30, 60 and 100 mm, three seeds) and writes each STL's SHA-256 to `out\proof\<run>.tsv`, with three scene checks per base (the theme's subject lost, a metal piece cut through, a path cut into steps); with `--base` it says which bases are byte for byte the same as in an earlier run |
+| `bbb_kit.exe --tool prove --name <run> [--set classic\|quick\|full] [--base <earlier run>] [--all-new-off]` | Builds a fixed set of bases hidden (classic: 12; quick: every style at 60 mm; full: every style at 30, 60 and 100 mm, three seeds) and writes each STL's SHA-256 to `out\proof\<run>.tsv`, with three scene checks per base (the theme's subject lost, a metal piece cut through, a path cut into steps); with `--base` it says which bases are byte for byte the same as in an earlier run; `--all-new-off` builds them with every newer look off |
+| `bbb_kit.exe --tool settings [--check]` | Writes the settings table in this guide from `cport\settings_table.c`; `--check` compares that table with `settings.json`, the built-in copy and the C code, and exits 1 on any mismatch |
 | `bbb_kit.exe --tool importmodels --inbox <folder>` | Checks downloaded models before they come into the kit: licence exactly CC0, a source site on the allowlist, a style the kit has, no protected names, every file's size and SHA-256 as its manifest says. Writes `bbb_accepted.tsv`, `bbb_rejected.tsv` and `bbb_ai_review.tsv` (AI-made models, for you to decide) in the inbox |
