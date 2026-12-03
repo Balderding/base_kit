@@ -898,12 +898,12 @@ static int tool_importmodels(int argc, char **argv) {
    out\proof\<name>.tsv; with --base <name> each base is compared with that earlier run (SAME / DIFFERENT).
    Sets: classic (the old proof set: 25sq 40 100 160 x urban badlands graveyard, seed pf7k2), quick (25 styles x 60 mm
    x seed pf7k2), full (25 styles x 30 60 100 mm x seeds pf7k2 rv1 k3m9q). The environment passes to every build, so
-   KIT_* switches can be set for a run. Exit 0 all built (and all SAME with --base), 1 a build failed or differed, 2 usage. */
+   KIT_* switches can be set for a run; --all-new-off sets KIT_<NAME>=0 for every newer look (settings_table.c). Exit 0 all built (and all SAME with --base), 1 a build failed or differed, 2 usage. */
 static const char *PROVE_SEEDS[] = { "pf7k2", "rv1", "k3m9q" };
 /* the scene checks of a build: the last line of its audit file (BBB_AUDIT), key -> count; -1 when not found */
 static int audit_val(const char *line, const char *key) { char k[64]; const char *p; snprintf(k, sizeof k, "\"%s\": ", key); p = line ? strstr(line, k) : NULL; return p ? atoi(p + strlen(k)) : -1; }
 static int tool_prove(int argc, char **argv) {
-    const char *set = "quick", *name = NULL, *base = NULL; char exe[MAX_PATH * 3], dir[MAX_PATH * 3], p[MAX_PATH * 3]; int i, s, z, q, nb = 0, bad = 0, same = 0, cmp = 0;
+    const char *set = "quick", *name = NULL, *base = NULL; int all_new_off = 0; char exe[MAX_PATH * 3], dir[MAX_PATH * 3], p[MAX_PATH * 3]; int i, s, z, q, nb = 0, bad = 0, same = 0, cmp = 0;
     const char *SZ[4]; int nsz = 0, nseed = 1, nst = 0, tot_sg = 0, tot_mc = 0, tot_ps = 0, tot_po[4] = { 0 }, tot_ki[4] = { 0 }; const char *ST[64]; KtBuf out = { 0 }; TRow *B = NULL; int nbr = 0; unsigned char *bt = NULL; size_t bn;
     { wchar_t we[MAX_PATH]; char *e; GetModuleFileNameW(NULL, we, MAX_PATH); e = narrow(we); snprintf(exe, sizeof exe, "%s", e); free(e); }
     for (i = 0; i < argc; i++) {
@@ -911,9 +911,10 @@ static int tool_prove(int argc, char **argv) {
         else if (!strcmp(argv[i], "--name") && i + 1 < argc) name = argv[++i];
         else if (!strcmp(argv[i], "--base") && i + 1 < argc) base = argv[++i];
         else if (!strcmp(argv[i], "--exe") && i + 1 < argc) snprintf(exe, sizeof exe, "%s", argv[++i]);
+        else if (!strcmp(argv[i], "--all-new-off")) all_new_off = 1;          /* every newer look off (settings_table.c): KIT_<NAME>=0 for each, passed to every build as if set by hand */
         else { say("prove: unknown option %s\n", argv[i]); return 2; }
     }
-    if (!name) { say("bbb_kit.exe --tool prove --name <run> [--set classic|quick|full] [--base <earlier run>] [--exe <bbb_kit.exe>]\n"); return 2; }
+    if (!name) { say("bbb_kit.exe --tool prove --name <run> [--set classic|quick|full] [--base <earlier run>] [--exe <bbb_kit.exe>] [--all-new-off]\n"); return 2; }
     kinds_init();
     if (!strcmp(set, "classic")) { static const char *C[] = { "urban", "badlands", "graveyard" }; SZ[0] = "25sq"; SZ[1] = "40"; SZ[2] = "100"; SZ[3] = "160"; nsz = 4; for (i = 0; i < 3; i++) ST[nst++] = C[i]; }
     else if (!strcmp(set, "quick") || !strcmp(set, "full")) {
@@ -921,6 +922,7 @@ static int tool_prove(int argc, char **argv) {
         if (!strcmp(set, "quick")) { SZ[0] = "60"; nsz = 1; } else { SZ[0] = "30"; SZ[1] = "60"; SZ[2] = "100"; nsz = 3; nseed = 3; }
     } else { say("prove: --set is classic, quick or full\n"); return 2; }
     snprintf(dir, sizeof dir, "%s\\out\\proof", KT_KIT); mkdirs(dir);
+    if (all_new_off) { char t[512]; settings_all_new_off(); say("prove %s: --all-new-off: %s\n", name, settings_all_new_off_text(t, (int)sizeof t)); }
     if (base) { snprintf(p, sizeof p, "%s\\%s.tsv", dir, base); bt = read_all(p, &bn); if (!bt) { say("prove: no earlier run %s\n", p); return 2; } nbr = tsv_rows((char *)bt, &B); }
     b_str(&out, "style\tsize\tseed\tsha256\tsecs\tsubject_gone\tmetal_cut\tpath_steps\tprops_only\tkept_inside\n");
     say("prove %s: set %s, %d bases, exe %s%s%s\n", name, set, nst * nsz * nseed, exe, base ? ", against " : "", base ? base : "");

@@ -1752,6 +1752,9 @@ int runner_main(int argc, char **argv, runner_out_fn out, void *ctx) {
     OUTF = out; OUTC = ctx; set_kit(); load_cfg(); pyx_load();          /* the UCRT cos / sin (magnet spots, compare_bases rotations) */
     char **av = malloc(sizeof(char *) * (argc + 1)); for (int i = 0; i < argc; i++) av[i] = argv[i];
     Args a = { argc, av };
+    for (int i = 0; i < a.argc; i++) if (!strcmp(a.argv[i], "--all-new-off")) {          /* every newer look off: KIT_<NAME>=0 for each (settings_table.c), as if set by hand */
+        settings_all_new_off(); memmove(a.argv + i, a.argv + i + 1, sizeof(char *) * (a.argc - i - 1)); a.argc--; i--;
+    }
     if (a.argc >= 1 && !strcmp(a.argv[0], "themes")) {          /* --job themes [--out file]: every built-in theme, to copy into themes.json */
         extern int kd_themes_write(const char *path); char p[MAX_PATH * 3]; const char *o = opt(&a, "--out", "");
         if (o[0]) snprintf(p, sizeof p, "%s", o); else { WCHAR w[MAX_PATH]; GetModuleFileNameW(NULL, w, MAX_PATH); WCHAR *s = wcsrchr(w, L'\\'); if (s) *s = 0; WideCharToMultiByte(CP_UTF8, 0, w, -1, p, (int)sizeof p - 24, NULL, NULL); SCAT(p, "\\themes.builtin.json"); }
