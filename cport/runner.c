@@ -781,7 +781,7 @@ static void mesh_bounds(const Mesh *m, double mn[3], double mx[3]) {
 static int magnet_centres(double dia, double *xy) { return mag_centres(dia, xy); }          /* magnets.h: the one copy */
 static int oval_magnet_centres(double A, double *xy) { return mag_oval_centres(A, xy); }
 static double max_height(double mm) {
-    double m = cfg_num("max_detail_height_mm", 3.3);
+    double m = cfg_num("max_detail_height_mm", 0);
     if (m <= 0) return 1000.0;
     return m * (mm >= 59.9 ? cfg_num("big_base_height_factor", 1.5) : 1.0);
 }
@@ -930,7 +930,7 @@ static void rs_print(const char *fmt, ...) {          /* a line run_set prints: 
 static int kit_cores(void) { char e[16]; if (GetEnvironmentVariableA("BBB_TEST_CORES", e, sizeof e) && atoi(e) > 0) return atoi(e); return (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS); }          /* BBB_TEST_CORES: a test may say how many cores the machine has */
 static int speed_light(void) {          /* settings "speed": "light" = the old caps (gaming); else max. KIT_SPEED overrides */
     char e[16]; if (GetEnvironmentVariableA("KIT_SPEED", e, sizeof e)) return !_stricmp(e, "light");
-    runner_cfg_init(); { JV *s = cfg_get("speed"); return s && s->t == 4 && !_stricmp(s->s, "light"); }
+    runner_cfg_init(); return !_stricmp(cfg_str("speed", "max"), "light");
 }
 static int workers_auto(void) {
     runner_cfg_init(); JV *w = cfg_get("workers"); int n;
@@ -946,7 +946,7 @@ static int workers_auto(void) {
     return n < 1 ? 1 : n;
 }
 static void nm(const RunSet *rs, int n, char *out, size_t cap) { snprintf(out, cap, "%s_%smm_%02d", rs->style, rs->size_tag, n); }          /* run_set.nm for numbers given as 3,7,12 */
-static double base_limit(const RunSet *rs) { double f = (rs->SIZE / 30.0) * (rs->SIZE / 30.0); return cfg_num("base_limit_secs", 120) * (f > 1.0 ? f : 1.0); }
+static double base_limit(const RunSet *rs) { double f = (rs->SIZE / 30.0) * (rs->SIZE / 30.0); return cfg_num("base_limit_secs", 180) * (f > 1.0 ? f : 1.0); }
 static int threads_kit(void) {          /* cmesh.threads() */
     char e[16]; int v;
     if (GetEnvironmentVariableA("KIT_THREADS", e, sizeof e) && e[0] && strspn(e, "0123456789") == strlen(e)) v = atoi(e);
@@ -1455,7 +1455,7 @@ static DWORD WINAPI rs_worker(void *a) {          /* ThreadPoolExecutor(workers)
         if (rs->done) rs->done(rs, R, rs->done_ctx);
         double frac = cfg_num("stop_if_fail_fraction", 0.25) * rs->nnums;
         if (rs->flagged >= (frac > 2 ? frac : 2)) { rs->stop = 1; rs_print("STOPPING: too many failures, something systematic is wrong"); }
-        if ((GetTickCount64() - rs->t0) / 1000.0 > cfg_num("batch_limit_mins", 45) * 60) { rs->stop = 1; rs_print("STOPPING: batch time limit reached"); }
+        if ((GetTickCount64() - rs->t0) / 1000.0 > cfg_num("batch_limit_mins", 300) * 60) { rs->stop = 1; rs_print("STOPPING: batch time limit reached"); }
         rs->nres++;
         LeaveCriticalSection(&rs->lock);
     }
@@ -1470,7 +1470,7 @@ static int res_cmp(const void *a, const void *b) { return strcmp(((const BaseRes
 static void run_style(RunSet *rs) {
     rs->t0 = GetTickCount64(); rs->res = calloc(rs->nnums + 1, sizeof(BaseRes));
     rs_print("%s: %d bases, %s mm, %d at a time, limits %s s/step, %.0f s/base, %s min/batch", rs->style, rs->nnums, rs->size_tag, rs->workers,
-             jtext(cfg_get("step_limit_secs"), "12"), base_limit(rs), jtext(cfg_get("batch_limit_mins"), "45"));
+             jtext(cfg_get("step_limit_secs"), "15"), base_limit(rs), jtext(cfg_get("batch_limit_mins"), "300"));
     int nw = rs->workers < rs->nnums ? rs->workers : rs->nnums; HANDLE *th = calloc(nw + 1, sizeof(HANDLE)); RsWork w = { rs };
     for (int i = 0; i < nw; i++) { th[i] = CreateThread(NULL, 1 << 22, rs_worker, &w, 0, NULL); runner_low_thread(th[i]); }
     for (int i = 0; i < nw; i++) { WaitForSingleObject(th[i], INFINITE); CloseHandle(th[i]); }

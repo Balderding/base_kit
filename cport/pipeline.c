@@ -35,9 +35,9 @@ static int READY; static const char *MODE;
 static char *E_(const char *k) { const char *v = getenv(k); return v ? _strdup(v) : NULL; }          /* os.environ.get(k) (kept for the process) */
 static double env_float(const char *k, double d) { const char *v = getenv(k); double x; if (!v || !*v) return d; if (ft_pyfloat(v, &x) != 0) return d; return x; }
 static int cfg_supports(void) { const char *e = getenv("KIT_SUPPORTS"); if (e && (!strcmp(e, "0") || !strcmp(e, "1"))) return e[0] == '1'; return runner_cfg_bool("allow_supports", 0); }
-static int cfg_scenes(void) { const char *e = getenv("KIT_SCENES"); if (e && (!strcmp(e, "0") || !strcmp(e, "1"))) return e[0] == '1'; return runner_cfg_bool("scenes", 0); }
+static int cfg_scenes(void) { const char *e = getenv("KIT_SCENES"); if (e && (!strcmp(e, "0") || !strcmp(e, "1"))) return e[0] == '1'; return runner_cfg_bool("scenes", 1); }
 static double max_height(double mm) {          /* gg.max_height(mm) */
-    double m = runner_cfg_num("max_detail_height_mm", 3.3);
+    double m = runner_cfg_num("max_detail_height_mm", 0);
     if (m <= 0) return 1000.0;
     return m * (mm >= 59.9 ? runner_cfg_num("big_base_height_factor", 1.5) : 1.0);
 }
