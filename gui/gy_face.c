@@ -253,7 +253,7 @@ static void gy_pic(int i, int slot, GpImage *im, gy_rect r) {          /* the pi
 static void gy_canvas_cut(float x, float y, float w, const WCHAR *ws, gy_color c) {          /* one line of text, cut with "..." to w */
     char s[300]; int n;
     gy_utf8(ws, s, sizeof s); n = (int)strlen(s);
-    if (gy_text_width(s) > w) { while (n > 0 && gy_text_width(s) > w - gy_text_width("...")) { do n--; while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80); s[n] = 0; } strcat(s, "..."); }
+    if (gy_text_width(s) > w) { while (n > 0 && gy_text_width(s) > w - gy_text_width("...")) { do n--; while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80); s[n] = 0; } SCAT(s, "..."); }
     gy_canvas_text((int)x, (int)y, s, c);
 }
 static void gy_pill(float x, float y, const char *s, gy_color bg, gy_color ink) {          /* a status label: a filled rounded box */
@@ -291,10 +291,10 @@ static void gy_card(int i) {
         gy_canvas_line(tk[0], tk[1], tk[2], tk[3], 2.6f, T->accent_text); gy_canvas_line(tk[2], tk[3], tk[4], tk[5], 2.6f, T->accent_text);
     }
     {   float cy = r.y + pad + ih + 6, sy = cy + lh + 2; WCHAR cap[120];
-        if (sizeMulti && c->size[0]) swprintf(cap, 120, L"%hs mm  %ls", c->size, c->theme); else wcscpy(cap, c->theme);
+        if (sizeMulti && c->size[0]) swprintf(cap, 120, L"%hs mm  %ls", c->size, c->theme); else WCOPY(cap, c->theme);
         gy_canvas_cut(r.x + pad, cy, r.w - 2 * pad, cap, T->text);
         switch (c->state) {
-        case ST_BUILDING: { WCHAR st[120]; if (c->lv && c->lv->have) live_text(c->lv, st, 120); else wcscpy(st, L"building ..."); gy_canvas_cut(r.x + pad, sy, r.w - 2 * pad, st, T->accent); break; }
+        case ST_BUILDING: { WCHAR st[120]; if (c->lv && c->lv->have) live_text(c->lv, st, 120); else WCOPY(st, L"building ..."); gy_canvas_cut(r.x + pad, sy, r.w - 2 * pad, st, T->accent); break; }
         case ST_OK: snprintf(b, sizeof b, c->retry == 2 ? "MENDED  %.0f s" : "BUILT  %.0f s", c->secs); gy_pill(r.x + pad, sy, b, T->accent, T->accent_text); break;
         case ST_VARIANT: gy_pill(r.x + pad, sy, "new variant", gold, ink); break;
         case ST_FAIL: gy_pill(r.x + pad, sy, "not built", gold, ink); if (c->why[0]) gy_canvas_cut(r.x + pad + gy_text_width("not built") + 22, sy + 1, r.w - 2 * pad - gy_text_width("not built") - 22, c->why, gold); break;
